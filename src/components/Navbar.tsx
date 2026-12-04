@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { Menu, X, ArrowUpRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, Compass, FileText, Menu, Search, X } from 'lucide-react'
 import { NAV_CHAPTERS, PROFILE } from '../data/portfolio'
+import { useCommandDeck } from './commandDeck/useCommandDeck'
 import { MagneticButton } from './MagneticButton'
 
 interface NavbarProps {
@@ -10,6 +12,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const { isOpen: isDeckOpen, openDeck, shortcutLabel } = useCommandDeck()
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -30,14 +33,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
 
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-[500] px-5 py-5 sm:px-8 md:px-12">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-[500] px-5 py-4 sm:px-8 md:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           {/* Brand Monogram */}
           <MagneticButton
             onClick={() => handleLink('hero')}
             cursorLabel="TOP"
             ariaLabel="Scroll to top"
-            className="pointer-events-auto group rounded-full border border-white/10 bg-[#08080b]/75 px-4 py-2 backdrop-blur-md hover:border-[#d4a373]/50"
+            className="pointer-events-auto group rounded-full border border-white/10 bg-[#08080b]/80 px-4 py-2 backdrop-blur-md hover:border-[#d4a373]/50"
           >
             <span className="font-display text-sm font-bold tracking-[0.14em] text-[#f2efe9]">
               {PROFILE.monogram}
@@ -47,18 +50,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
             </span>
           </MagneticButton>
 
-          {/* Center live chapter pill */}
-          <div className="pointer-events-auto hidden lg:flex items-center gap-3 rounded-full border border-white/10 bg-[#08080b]/70 px-4 py-1.5 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#d4a373] animate-pulse" />
+          {/* Center subtle active chapter indicator */}
+          <div className="pointer-events-auto hidden lg:flex items-center gap-2.5 rounded-full border border-white/10 bg-[#08080b]/75 px-4 py-1.5 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#d4a373]" />
             <span className="font-mono text-[10px] tracking-[0.22em] text-[#98938a] uppercase">
               {activeChapter.index} // {activeChapter.label}
             </span>
           </div>
 
-          {/* Desktop nav links */}
+          {/* Desktop nav links with refined active underline + indicator */}
           <nav
             aria-label="Primary navigation"
-            className="pointer-events-auto hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#08080b]/75 p-1.5 backdrop-blur-md"
+            className="pointer-events-auto hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#08080b]/80 p-1.5 backdrop-blur-md"
           >
             {NAV_CHAPTERS.slice(1).map((item) => {
               const isActive = activeSection === item.id
@@ -67,9 +70,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                   key={item.id}
                   type="button"
                   onClick={() => handleLink(item.id)}
-                  className={`rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-[0.14em] uppercase transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373] ${
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`relative rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-[0.14em] uppercase transition-all duration-300 ease-[var(--ease-editorial)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373] ${
                     isActive
-                      ? 'bg-[#f2efe9] text-[#060608] font-medium shadow-[0_0_16px_rgba(242,239,233,0.16)]'
+                      ? 'bg-[#f2efe9] text-[#060608] font-medium'
                       : 'text-[#98938a] hover:bg-white/[0.04] hover:text-[#f2efe9]'
                   }`}
                 >
@@ -77,18 +81,62 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 </button>
               )
             })}
+            <Link
+              to="/resume"
+              data-cursor-label="CV"
+              className="rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-[#98938a] uppercase transition-all duration-300 ease-[var(--ease-editorial)] hover:bg-white/[0.04] hover:text-[#f2efe9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              Resume
+            </Link>
+            <Link
+              to="/universe"
+              data-cursor-label="3D"
+              className="ml-0.5 inline-flex items-center gap-1.5 rounded-full border border-[#d4a373]/40 bg-[#d4a373]/12 px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] text-[#e9c49a] uppercase transition-colors hover:bg-[#d4a373]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              <Compass className="h-3 w-3 text-[#d4a373]" />
+              <span>Universe</span>
+            </Link>
+            <button
+              type="button"
+              onClick={(e) => openDeck(e.currentTarget)}
+              aria-label={`Open Command Deck (${shortcutLabel})`}
+              aria-haspopup="dialog"
+              aria-expanded={isDeckOpen}
+              className="ml-0.5 inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-[#d8d3ca] transition-colors hover:border-[#d4a373]/50 hover:text-[#f2efe9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              <Search className="h-3 w-3 text-[#d4a373]" aria-hidden="true" />
+              <span className="hidden xl:inline uppercase">Command</span>
+              <kbd className="rounded border border-white/15 bg-[#060608] px-1.5 py-0.5 font-mono text-[9px] text-[#98938a]">
+                {shortcutLabel}
+              </kbd>
+            </button>
           </nav>
 
-          {/* Mobile Menu Trigger */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileOpen}
-            className="pointer-events-auto flex md:hidden h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#08080b]/85 text-[#f2efe9] backdrop-blur-md transition-colors hover:border-[#d4a373]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
-          >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
+          {/* Mobile Controls: Command Deck + Menu Trigger */}
+          <div className="pointer-events-auto flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={(e) => {
+                setMobileOpen(false)
+                openDeck(e.currentTarget)
+              }}
+              aria-label={`Open Command Deck (${shortcutLabel})`}
+              aria-haspopup="dialog"
+              aria-expanded={isDeckOpen}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#08080b]/85 text-[#d4a373] backdrop-blur-md transition-colors hover:border-[#d4a373]/60 hover:text-[#f2efe9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#08080b]/85 text-[#f2efe9] backdrop-blur-md transition-colors hover:border-[#d4a373]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -108,7 +156,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
               className="pointer-events-auto group flex items-center gap-2.5 rounded-full py-0.5 pl-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
             >
               <span
-                className={`font-mono text-[10px] tracking-[0.18em] uppercase transition-all ${
+                className={`font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300 ${
                   isActive
                     ? 'opacity-100 text-[#d4a373]'
                     : 'opacity-0 group-hover:opacity-80 text-[#98938a]'
@@ -131,7 +179,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
       {/* Fullscreen mobile drawer with smooth open/close transition */}
       <div
         aria-hidden={!mobileOpen}
-        className={`fixed inset-0 z-[490] flex flex-col justify-between bg-[#060608]/95 px-6 pb-10 pt-24 backdrop-blur-xl transition-all duration-300 md:hidden ${
+        className={`fixed inset-0 z-[490] flex flex-col justify-between bg-[#060608]/95 px-6 pb-10 pt-24 backdrop-blur-xl transition-all duration-300 ease-[var(--ease-editorial)] md:hidden motion-reduce:transition-none ${
           mobileOpen
             ? 'pointer-events-auto opacity-100 translate-y-0'
             : 'pointer-events-none opacity-0 -translate-y-3'
@@ -159,6 +207,30 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
               </button>
             )
           })}
+          <Link
+            to="/resume"
+            onClick={() => setMobileOpen(false)}
+            tabIndex={mobileOpen ? 0 : -1}
+            className="mt-2 flex items-center justify-between rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3.5 font-mono text-xs tracking-[0.16em] text-[#f2efe9] uppercase"
+          >
+            <span className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[#d4a373]" />
+              Printable Resume (PDF)
+            </span>
+            <ArrowUpRight className="h-4 w-4 text-[#98938a]" />
+          </Link>
+          <Link
+            to="/universe"
+            onClick={() => setMobileOpen(false)}
+            tabIndex={mobileOpen ? 0 : -1}
+            className="mt-2 flex items-center justify-between rounded-xl border border-[#d4a373]/45 bg-[#d4a373]/12 px-4 py-3.5 font-mono text-xs tracking-[0.16em] text-[#e9c49a] uppercase"
+          >
+            <span className="flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[#d4a373]" />
+              Enter Developer Universe (3D)
+            </span>
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
         </nav>
 
         <div className="flex items-center justify-between border-t border-white/10 pt-6">

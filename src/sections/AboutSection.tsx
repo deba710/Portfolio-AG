@@ -1,13 +1,14 @@
-import React, { useCallback, useRef } from 'react'
-import { Compass, Cpu, Layers, MapPin } from 'lucide-react'
-import { FibonacciText } from '../components/FibonacciExit'
-import { FragmentTransitionStage } from '../components/FragmentTransitionStage'
-import { SpotlightSurface } from '../components/MotionPrimitives'
+import React, { useEffect, useRef } from 'react'
+import { Compass, Cpu, GraduationCap, Layers, MapPin } from 'lucide-react'
+import {
+  HairlineDraw,
+  LineMaskHeading,
+  RevealMask,
+  SpotlightSurface,
+} from '../components/MotionPrimitives'
 import { ABOUT_PILLARS, PROFILE } from '../data/portfolio'
-import { FRAGMENT_PRESETS } from '../lib/fragments'
-import { gsap, prefersReducedMotion } from '../lib/gsap'
+import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
 import { MOTION } from '../lib/motion'
-import { useFibonacciExit } from '../lib/useFibonacciExit'
 
 const PILLAR_ICONS = [Cpu, Compass, Layers]
 
@@ -15,266 +16,185 @@ const ABOUT_QUOTE =
   'I am building my foundations in computer science step by step—learning Java, OOP, and web fundamentals while exploring how databases, APIs, and thoughtful software fit together.'
 
 export const AboutSection: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null)
+  const pillarsRef = useRef<HTMLDivElement>(null)
   const reduced = prefersReducedMotion()
 
-  // Golden-angle spiral word dispersion triggered cleanly during About's exit phase
-  useFibonacciExit(sectionRef)
+  useEffect(() => {
+    const container = pillarsRef.current
+    if (!container || reduced) return
 
-  const handleSetupAboutTimeline = useCallback(
-    (
-      tl: gsap.core.Timeline,
-      {
-        stageEl,
-        preTearDuration,
-      }: {
-        stageEl: HTMLDivElement
-        intactEl: HTMLDivElement
-        preTearDuration: number
-        tearDuration: number
-      }
-    ) => {
-      const incomingRatio = 90 / 175
-      const revealStart = preTearDuration * incomingRatio
-      const storyDur = preTearDuration * (1 - incomingRatio)
+    const mobile = isMobileViewport()
+    const items = container.querySelectorAll<HTMLElement>('[data-about-pillar]')
+    if (!items.length) return
 
-      const scopes = Array.from(
-        stageEl.querySelectorAll<HTMLElement>('[data-about-scope]')
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        items,
+        {
+          y: mobile ? MOTION.distance.subtle : MOTION.distance.standard,
+          opacity: 0,
+          ...(mobile ? {} : { rotationX: 6, transformPerspective: 1000 }),
+        },
+        {
+          y: 0,
+          opacity: 1,
+          ...(mobile ? {} : { rotationX: 0 }),
+          duration: MOTION.duration.base,
+          stagger: MOTION.stagger.normal,
+          ease: MOTION.ease.editorial,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: container,
+            start: 'top 84%',
+            once: true,
+          },
+        }
       )
 
-      scopes.forEach((scope) => {
-        const inner = scope.querySelector('[data-about-inner]')
-        const topRule = scope.querySelector('[data-about-rule]')
-        const eyebrow = scope.querySelector('[data-about-eyebrow]')
-        const quote = scope.querySelector<HTMLElement>('[data-about-quote]')
-        const subtitle = scope.querySelector('[data-about-subtitle]')
-        const badge = scope.querySelector('[data-about-badge]')
-        const pillars = scope.querySelectorAll('[data-about-pillar]')
+      if (!mobile) {
+        gsap.to(container, {
+          y: -18,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: container,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.7,
+          },
+        })
+      }
+    }, container)
 
-        if (inner) {
-          tl.fromTo(
-            inner,
-            { scale: 0.945, filter: 'brightness(0.62)' },
-            {
-              scale: 1,
-              filter: 'brightness(1)',
-              duration: revealStart,
-              ease: 'power2.out',
-            },
-            0
-          )
-        }
+    return () => ctx.revert()
+  }, [reduced])
 
-        if (topRule) {
-          tl.fromTo(
-            topRule,
-            { scaleX: 0, transformOrigin: 'left center' },
-            { scaleX: 1, duration: storyDur * 0.42, ease: MOTION.ease.dramatic },
-            revealStart * 0.48
-          )
-        }
-
-        if (eyebrow) {
-          tl.fromTo(
-            eyebrow,
-            { y: 12, opacity: 0 },
-            { y: 0, opacity: 1, duration: storyDur * 0.3, ease: MOTION.ease.editorial },
-            revealStart * 0.55
-          )
-        }
-
-        // Word-by-word editorial luminance scrub
-        if (quote) {
-          const words = Array.from(quote.querySelectorAll<HTMLElement>('.fib-word'))
-          if (words.length) {
-            gsap.set(words, { opacity: 0.24, y: 5 })
-            tl.to(
-              words,
-              {
-                opacity: 1,
-                y: 0,
-                stagger: storyDur * 0.022,
-                duration: storyDur * 0.4,
-                ease: 'power2.out',
-              },
-              revealStart * 0.6
-            )
-          }
-        }
-
-        if (subtitle) {
-          tl.fromTo(
-            subtitle,
-            { y: 14, opacity: 0 },
-            { y: 0, opacity: 1, duration: storyDur * 0.32, ease: MOTION.ease.editorial },
-            revealStart * 0.72
-          )
-        }
-
-        if (badge) {
-          tl.fromTo(
-            badge,
-            { y: 16, opacity: 0 },
-            { y: 0, opacity: 1, duration: storyDur * 0.32, ease: MOTION.ease.editorial },
-            revealStart * 0.78
-          )
-        }
-
-        // Staggered architectural pillars with subtle depth slide
-        if (pillars.length) {
-          tl.fromTo(
-            pillars,
-            { x: 24, y: 18, opacity: 0 },
-            {
-              x: 0,
-              y: 0,
-              opacity: 1,
-              stagger: storyDur * 0.09,
-              duration: storyDur * 0.38,
-              ease: MOTION.ease.editorial,
-            },
-            revealStart * 0.45
-          )
-        }
-      })
-    },
-    []
-  )
-
-  const renderAboutStage = (isReplica: boolean) => (
-    <div
-      data-about-scope={isReplica ? 'replica' : 'intact'}
-      className="relative flex h-full w-full flex-col justify-between bg-[#09090d] editorial-grid-bg px-5 pb-6 pt-22 sm:px-8 sm:pb-10 sm:pt-26 md:px-12 lg:px-16"
+  return (
+    <section
+      id="about"
+      aria-label="About Debangan Bera"
+      className="relative border-t border-white/8 bg-[#09090d] editorial-grid-bg px-5 py-24 sm:px-8 sm:py-28 md:px-12 lg:px-16 xl:px-24"
     >
+      {/* Restrained ambient lighting */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 76% 26%, rgba(212, 163, 115, 0.085), transparent 48%), radial-gradient(circle at 18% 82%, rgba(111, 134, 149, 0.08), transparent 46%)',
+            'radial-gradient(circle at 78% 24%, rgba(212, 163, 115, 0.06), transparent 48%), radial-gradient(circle at 18% 82%, rgba(111, 134, 149, 0.055), transparent 46%)',
         }}
       />
 
-      <div
-        data-about-inner
-        className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col justify-between"
-      >
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase">
-            <span className="text-[#d4a373]">02 // ABOUT DEBANGAN</span>
-            <span>IDENTITY &amp; FIRST PRINCIPLES</span>
-            <span className="hidden sm:inline">{PROFILE.education.institution}</span>
+      <div className="relative z-10 mx-auto max-w-7xl">
+        {/* Top Metadata Bar */}
+        <RevealMask className="flex flex-wrap items-center justify-between gap-3 pb-4 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase">
+          <span className="text-[#d4a373]">02 // ABOUT DEBANGAN</span>
+          <span>IDENTITY &amp; FIRST PRINCIPLES</span>
+          <span className="hidden md:inline">{PROFILE.education.institution}</span>
+        </RevealMask>
+
+        <HairlineDraw className="mb-12 sm:mb-14 h-px w-full bg-white/10" />
+
+        {/* Two-Column Editorial Narrative + Structured Pillars */}
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-start">
+          {/* Left: Narrative Statement + Academic Snapshot */}
+          <div className="lg:col-span-7 space-y-6 sm:space-y-8">
+            <RevealMask>
+              <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase">
+                First-Year CSE Undergraduate • Disciplined Craft
+              </p>
+            </RevealMask>
+
+            <LineMaskHeading
+              as="h2"
+              className="font-display text-2xl sm:text-3xl lg:text-[2.4rem] font-semibold leading-[1.18] tracking-[-0.025em] text-[#f2efe9]"
+            >
+              {ABOUT_QUOTE}
+            </LineMaskHeading>
+
+            <RevealMask delay={0.08} className="max-w-2xl space-y-4">
+              <p className="font-serif italic text-xl sm:text-2xl text-[#e9c49a]/90">
+                Focused on clarity over shortcuts—writing code I can explain line by line.
+              </p>
+              <p className="font-sans text-sm sm:text-[15.5px] leading-relaxed text-[#98938a]">
+                I am in my first year at{' '}
+                <span className="text-[#f2efe9]">{PROFILE.education.institution}</span>, treating
+                this stage seriously by strengthening programming logic, Object-Oriented
+                Programming in Java, and core web structure before chasing complexity.
+              </p>
+            </RevealMask>
+
+            {/* Academic Anchor Strip */}
+            <RevealMask delay={0.14}>
+              <div className="rounded-xl border border-white/10 bg-[#0d0d13]/85 p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#d4a373]/30 bg-[#d4a373]/10 text-[#d4a373]">
+                      <GraduationCap className="h-4.5 w-4.5" />
+                    </div>
+                    <div>
+                      <p className="font-display text-base sm:text-lg font-semibold text-[#f2efe9]">
+                        {PROFILE.education.degree}
+                      </p>
+                      <p className="mt-0.5 font-sans text-xs sm:text-sm text-[#98938a]">
+                        {PROFILE.education.institution} • {PROFILE.education.year}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#98938a] uppercase">
+                    <MapPin className="h-3 w-3 text-[#d4a373]" />
+                    <span>{PROFILE.education.location}</span>
+                  </div>
+                </div>
+
+                {/* Actual Current Interests */}
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-4">
+                  {PROFILE.interests.map((interest) => (
+                    <span
+                      key={interest}
+                      className="rounded-full border border-white/10 bg-white/[0.025] px-3 py-1 font-mono text-[10px] tracking-[0.08em] text-[#f2efe9]/80"
+                    >
+                      {interest}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </RevealMask>
           </div>
-          <div data-about-rule className="h-px w-full bg-white/12" />
-        </div>
 
-        {/* Center Editorial Composition */}
-        <div className="my-auto grid grid-cols-1 items-center gap-5 sm:gap-8 py-2 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
-            <p
-              data-about-eyebrow
-              className="font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#d4a373] uppercase"
-            >
-              First-Year CSE Undergraduate • Disciplined Craft
-            </p>
-
-            <h2
-              data-about-quote
-              className="font-display text-xl sm:text-3xl lg:text-[2.45rem] font-semibold leading-[1.16] tracking-[-0.025em] text-[#f2efe9]"
-            >
-              <FibonacciText text={ABOUT_QUOTE} />
-            </h2>
-
-            <p
-              data-about-subtitle
-              className="hidden sm:block font-serif italic text-lg sm:text-xl text-[#98938a]"
-            >
-              Focused on clarity over shortcuts—writing code I can explain line by line.
-            </p>
-
-            <div
-              data-about-badge
-              className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1"
-            >
-              <span className="rounded-full border border-[#d4a373]/40 bg-[#d4a373]/10 px-3 py-1 sm:px-4 sm:py-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.12em] text-[#e9c49a] uppercase">
-                {PROFILE.education.degree}
-              </span>
-              <span className="rounded-full border border-white/12 bg-white/[0.03] px-3 py-1 sm:px-4 sm:py-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.12em] text-[#98938a] uppercase">
-                {PROFILE.education.year}
-              </span>
-              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.02] px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-[#98938a] uppercase">
-                <MapPin className="h-3 w-3 text-[#d4a373]" />
-                {PROFILE.education.location}
-              </span>
-            </div>
-          </div>
-
-          {/* Right: 3 Interactive Spotlight Pillars */}
-          <div className="lg:col-span-5 grid grid-cols-1 gap-2.5 sm:gap-3.5">
+          {/* Right: 3 Numbered Study Pillars */}
+          <div ref={pillarsRef} className="lg:col-span-5 grid grid-cols-1 gap-4">
             {ABOUT_PILLARS.map((pillar, idx) => {
               const Icon = PILLAR_ICONS[idx % PILLAR_ICONS.length]
               return (
                 <SpotlightSurface
                   key={pillar.code}
                   as="article"
-                  className="group rounded-sm border border-white/10 bg-[#0d0d13]/95 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4a373]/45"
+                  tilt
+                  maxTilt={2.6}
+                  className="group rounded-xl border border-white/10 bg-[#0d0d13]/95 transition-[border-color] duration-300 ease-[var(--ease-editorial)] hover:border-[#d4a373]/45"
                 >
-                  <div data-about-pillar className="p-3 sm:p-4.5">
-                    <div className="mb-1 sm:mb-2 flex items-center justify-between">
-                      <span className="font-mono text-[9px] sm:text-[10px] tracking-[0.2em] text-[#d4a373]">
+                  <div data-about-pillar className="p-5 sm:p-6">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <span className="font-mono text-[10px] tracking-[0.2em] text-[#d4a373] uppercase">
                         {pillar.code}
                       </span>
-                      <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#98938a] transition-colors group-hover:text-[#d4a373]" />
+                      <Icon className="h-4 w-4 text-[#98938a] transition-colors group-hover:text-[#d4a373]" />
                     </div>
-                    <h3 className="font-display text-sm sm:text-base font-semibold text-[#f2efe9] group-hover:text-[#e9c49a] transition-colors">
+                    <h3 className="font-display text-lg font-semibold text-[#f2efe9] transition-colors group-hover:text-[#e9c49a]">
                       {pillar.title}
                     </h3>
-                    <p className="mt-1 hidden sm:block font-sans text-xs sm:text-[13px] leading-relaxed text-[#98938a]">
+                    <p className="mt-2 font-sans text-xs sm:text-[13.5px] leading-relaxed text-[#98938a]">
                       {pillar.body}
                     </p>
-                    <div className="mt-2.5 hidden sm:block h-px w-8 bg-[#d4a373]/30 transition-all duration-300 group-hover:w-16 group-hover:bg-[#d4a373]" />
+                    <div className="mt-4 h-px w-8 bg-[#d4a373]/35 transition-all duration-300 ease-[var(--ease-editorial)] group-hover:w-16 group-hover:bg-[#d4a373]" />
                   </div>
                 </SpotlightSurface>
               )
             })}
           </div>
         </div>
-
-        <div className="flex items-center justify-between border-t border-white/10 pt-3.5 font-mono text-[10px] tracking-[0.2em] text-[#98938a] uppercase">
-          <span>LEARNING: JAVA • OOP • HTML • CSS • JS FUNDAMENTALS</span>
-          <span className="hidden sm:inline text-[#f2efe9]/70">
-            NEXT: LEARNING STACK
-          </span>
-        </div>
       </div>
-    </div>
-  )
-
-  return (
-    <section
-      ref={sectionRef}
-      id="about"
-      aria-label="About Debangan Bera"
-      className={`relative ${reduced ? '' : '-mt-[190vh]'}`}
-      style={{ zIndex: 50 }}
-    >
-      {!reduced && (
-        <span
-          data-section-anchor="about"
-          aria-hidden="true"
-          className="pointer-events-none absolute left-0 block h-px w-px"
-          style={{ top: '90vh' }}
-        />
-      )}
-
-      <FragmentTransitionStage
-        preTearVh={175}
-        tearVh={90}
-        preset={FRAGMENT_PRESETS.aboutToSkills}
-        zIndex={50}
-        onSetupTimeline={handleSetupAboutTimeline}
-        renderStage={renderAboutStage}
-      />
     </section>
   )
 }

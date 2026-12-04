@@ -47,14 +47,20 @@ export const CustomCursor: React.FC = () => {
 
     const onLeave = () => setVisible(false)
     const onEnter = () => setVisible(true)
+    const onScroll = () => {
+      setLabel('')
+      setActive(false)
+    }
 
     window.addEventListener('mousemove', onMove)
+    window.addEventListener('scroll', onScroll, { passive: true })
     document.addEventListener('mouseleave', onLeave)
     document.addEventListener('mouseenter', onEnter)
 
     return () => {
       document.body.classList.remove('has-custom-cursor')
       window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('scroll', onScroll)
       document.removeEventListener('mouseleave', onLeave)
       document.removeEventListener('mouseenter', onEnter)
     }
@@ -65,7 +71,7 @@ export const CustomCursor: React.FC = () => {
       <div
         ref={ringRef}
         aria-hidden="true"
-        className={`pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-[width,height,background-color,border-color,opacity] duration-200 flex items-center justify-center ${
+        className={`no-print pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-[width,height,background-color,border-color,opacity] duration-200 flex items-center justify-center ${
           !visible ? 'opacity-0' : 'opacity-100'
         } ${
           label
@@ -84,7 +90,7 @@ export const CustomCursor: React.FC = () => {
       <div
         ref={dotRef}
         aria-hidden="true"
-        className={`pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d4a373] transition-opacity duration-200 ${
+        className={`no-print pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d4a373] transition-opacity duration-200 ${
           !visible || label ? 'opacity-0' : 'opacity-90'
         } h-1.5 w-1.5`}
       />

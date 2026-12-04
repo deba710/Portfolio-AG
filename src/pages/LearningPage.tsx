@@ -9,8 +9,10 @@ import {
   Compass,
   Copy,
   Flame,
+  Search,
   Terminal,
 } from 'lucide-react'
+import { useCommandDeck } from '../components/commandDeck/useCommandDeck'
 import { MagneticButton } from '../components/MagneticButton'
 import {
   getLearningNeighbors,
@@ -155,6 +157,7 @@ const CodeExampleBlock: React.FC<{ example: LearningCodeExample }> = ({ example 
 export const LearningPage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>()
   const navigate = useNavigate()
+  const { isOpen: isDeckOpen, openDeck, shortcutLabel } = useCommandDeck()
   const guide = LEARNING_GUIDE_BY_SLUG[slug]
   const [selectedSectionId, setSelectedSectionId] = useState<string>('')
 
@@ -165,10 +168,16 @@ export const LearningPage: React.FC = () => {
 
   const reduced = prefersReducedMotion()
 
-  // Scroll to top when route changes
+  // Scroll to top and sync document title when route changes
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [slug])
+    if (!guide) return
+    const previousTitle = document.title
+    document.title = `${guide.title} — Study Guide | ${PROFILE.firstName} ${PROFILE.lastName}`
+    return () => {
+      document.title = previousTitle
+    }
+  }, [guide, slug])
 
   // Subtle entrance reveal respecting reduced motion
   useEffect(() => {
@@ -265,6 +274,20 @@ export const LearningPage: React.FC = () => {
             <span className="rounded-full border border-[#d4a373]/35 bg-[#d4a373]/10 px-3 py-1 font-mono text-[10px] tracking-[0.14em] text-[#e9c49a] uppercase">
               {guide.focusLabel}
             </span>
+            <button
+              type="button"
+              onClick={(e) => openDeck(e.currentTarget)}
+              aria-label={`Open Command Deck (${shortcutLabel})`}
+              aria-haspopup="dialog"
+              aria-expanded={isDeckOpen}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-[#f2efe9] transition-colors hover:border-[#d4a373]/60 hover:text-[#d4a373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              <Search className="h-3.5 w-3.5 text-[#d4a373]" aria-hidden="true" />
+              <span className="hidden sm:inline uppercase">Command</span>
+              <kbd className="hidden md:inline rounded border border-white/15 bg-[#060608] px-1.5 py-0.5 text-[9px] text-[#98938a]">
+                {shortcutLabel}
+              </kbd>
+            </button>
           </div>
         </div>
       </header>

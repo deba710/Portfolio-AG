@@ -1,26 +1,26 @@
 import React, { useEffect, useRef } from 'react'
-import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
+import { gsap, isMobileViewport, prefersReducedMotion, SplitText } from '../lib/gsap'
 import { MOTION } from '../lib/motion'
 
 interface RevealMaskProps {
   children: React.ReactNode
   className?: string
   delay?: number
-  direction?: 'up' | 'left' | 'right'
-  blur?: boolean
+  y?: number
+  perspective?: boolean
   triggerStart?: string
 }
 
 /**
- * Reusable clip-path + subtle blur-to-focus reveal synchronized with ScrollTrigger.
- * Falls back cleanly to immediate visibility under prefers-reduced-motion.
+ * Smooth dimensional entrance reveal combining opacity, vertical movement,
+ * and subtle 3D perspective rotation when enabled.
  */
 export const RevealMask: React.FC<RevealMaskProps> = ({
   children,
   className = '',
   delay = 0,
-  direction = 'up',
-  blur = true,
+  y,
+  perspective = true,
   triggerStart = 'top 86%',
 }) => {
   const ref = useRef<HTMLDivElement>(null)
@@ -30,39 +30,26 @@ export const RevealMask: React.FC<RevealMaskProps> = ({
     if (!el || prefersReducedMotion()) return
 
     const mobile = isMobileViewport()
-    const fromOffset =
-      direction === 'up'
-        ? { y: mobile ? 14 : 24, x: 0 }
-        : direction === 'left'
-          ? { x: mobile ? 16 : 28, y: 0 }
-          : { x: mobile ? -16 : -28, y: 0 }
-
-    const fromClip =
-      direction === 'up'
-        ? 'inset(0% 0% 100% 0%)'
-        : direction === 'left'
-          ? 'inset(0% 100% 0% 0%)'
-          : 'inset(0% 0% 0% 100%)'
+    const offset = y ?? (mobile ? MOTION.distance.subtle : MOTION.distance.standard)
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         el,
         {
-          ...fromOffset,
+          y: offset,
           opacity: 0,
-          clipPath: mobile ? 'none' : fromClip,
-          ...(blur && !mobile ? { filter: 'blur(5px)' } : {}),
+          ...(perspective && !mobile
+            ? { rotationX: 5, transformPerspective: 1000, transformOrigin: '50% 100%' }
+            : {}),
         },
         {
-          x: 0,
           y: 0,
           opacity: 1,
-          clipPath: mobile ? 'none' : 'inset(0% 0% 0% 0%)',
-          ...(blur && !mobile ? { filter: 'blur(0px)' } : {}),
+          ...(perspective && !mobile ? { rotationX: 0 } : {}),
           duration: MOTION.duration.base,
           delay,
           ease: MOTION.ease.editorial,
-          clearProps: 'clipPath,filter,transform',
+          clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: el,
             start: triggerStart,
@@ -73,12 +60,82 @@ export const RevealMask: React.FC<RevealMaskProps> = ({
     }, el)
 
     return () => ctx.revert()
-  }, [blur, delay, direction, triggerStart])
+  }, [delay, perspective, triggerStart, y])
 
   return (
     <div ref={ref} className={className}>
       {children}
     </div>
+  )
+}
+
+interface LineMaskHeadingProps {
+  children: React.ReactNode
+  className?: string
+  as?: 'h1' | 'h2' | 'h3' | 'p' | 'div'
+  immediate?: boolean
+  delay?: number
+  triggerStart?: string
+}
+
+/**
+ * Editorial line-by-line mask reveal powered by GSAP SplitText.
+ * Cleanly reverts SplitText wrappers on unmount and respects prefers-reduced-motion.
+ */
+export const LineMaskHeading: React.FC<LineMaskHeadingProps> = ({
+  children,
+  className = '',
+  as = 'h2',
+  immediate = false,
+  delay = 0,
+  triggerStart = 'top 86%',
+}) => {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || prefersReducedMotion()) return
+
+    let split: SplitText | null = null
+    const ctx = gsap.context(() => {
+      split = SplitText.create(el, {
+        type: 'lines',
+        mask: 'lines',
+        linesClass: 'leading-mask-line',
+      })
+
+      const animVars: gsap.TweenVars = {
+        yPercent: 0,
+        opacity: 1,
+        duration: MOTION.duration.slow,
+        stagger: MOTION.stagger.normal,
+        delay,
+        ease: MOTION.ease.editorial,
+        clearProps: 'transform,opacity',
+      }
+
+      if (!immediate) {
+        animVars.scrollTrigger = {
+          trigger: el,
+          start: triggerStart,
+          once: true,
+        }
+      }
+
+      gsap.fromTo(split.lines, { yPercent: 105, opacity: 0 }, animVars)
+    }, el)
+
+    return () => {
+      split?.revert()
+      ctx.revert()
+    }
+  }, [delay, immediate, triggerStart])
+
+  const Tag = as
+  return (
+    <Tag ref={ref as React.RefObject<HTMLHeadingElement>} className={className}>
+      {children}
+    </Tag>
   )
 }
 
@@ -89,7 +146,7 @@ interface HairlineDrawProps {
 }
 
 /**
- * Architectural 1px divider that draws smoothly across as it enters viewport.
+ * Architectural 1px divider that draws smoothly across as it enters the viewport.
  */
 export const HairlineDraw: React.FC<HairlineDrawProps> = ({
   className = 'h-px w-full bg-white/10',
@@ -109,7 +166,8 @@ export const HairlineDraw: React.FC<HairlineDrawProps> = ({
         {
           scaleX: 1,
           duration: MOTION.duration.slow,
-          ease: MOTION.ease.dramatic,
+          ease: MOTION.ease.editorial,
+          clearProps: 'transform',
           scrollTrigger: {
             trigger: el,
             start: triggerStart,
@@ -129,24 +187,71 @@ interface SpotlightSurfaceProps {
   children: React.ReactNode
   className?: string
   as?: 'div' | 'article'
+  tilt?: boolean
+  maxTilt?: number
 }
 
 /**
- * Interactive dark surface with restrained pointer-tracked copper radial highlight.
+ * Interactive 3D surface combining pointer-tracked copper specular sheen
+ * with subtle, spring-smoothed 3D perspective tilt on fine-pointer desktops.
+ * Automatically disables tilt on touch devices and prefers-reduced-motion.
  */
 export const SpotlightSurface: React.FC<SpotlightSurfaceProps> = ({
   children,
   className = '',
   as = 'div',
+  tilt = false,
+  maxTilt = 3.5,
 }) => {
   const ref = useRef<HTMLDivElement>(null)
+  const quickRxRef = useRef<gsap.QuickToFunc | null>(null)
+  const quickRyRef = useRef<gsap.QuickToFunc | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !tilt || prefersReducedMotion() || isMobileViewport()) return
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (!finePointer) return
+
+    gsap.set(el, { transformPerspective: 1100, transformStyle: 'preserve-3d' })
+    quickRxRef.current = gsap.quickTo(el, 'rotationX', {
+      duration: 0.45,
+      ease: 'power3.out',
+    })
+    quickRyRef.current = gsap.quickTo(el, 'rotationY', {
+      duration: 0.45,
+      ease: 'power3.out',
+    })
+
+    return () => {
+      quickRxRef.current = null
+      quickRyRef.current = null
+      gsap.set(el, { clearProps: 'rotationX,rotationY,transformPerspective,transformStyle' })
+    }
+  }, [tilt])
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = ref.current
     if (!el || e.pointerType !== 'mouse') return
     const rect = el.getBoundingClientRect()
-    el.style.setProperty('--spot-x', `${e.clientX - rect.left}px`)
-    el.style.setProperty('--spot-y', `${e.clientY - rect.top}px`)
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    el.style.setProperty('--spot-x', `${x}px`)
+    el.style.setProperty('--spot-y', `${y}px`)
+
+    if (tilt && quickRxRef.current && quickRyRef.current) {
+      const nx = x / Math.max(rect.width, 1) - 0.5
+      const ny = y / Math.max(rect.height, 1) - 0.5
+      quickRyRef.current(nx * maxTilt * 2)
+      quickRxRef.current(-ny * maxTilt * 2)
+    }
+  }
+
+  const handlePointerLeave = () => {
+    if (quickRxRef.current && quickRyRef.current) {
+      quickRxRef.current(0)
+      quickRyRef.current(0)
+    }
   }
 
   const Tag = as
@@ -154,6 +259,7 @@ export const SpotlightSurface: React.FC<SpotlightSurfaceProps> = ({
     <Tag
       ref={ref}
       onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       className={`spotlight-surface relative overflow-hidden ${className}`}
     >
       {children}

@@ -40,21 +40,6 @@ export interface SkillItem {
   connections: string[]
 }
 
-export interface ProjectSlot {
-  id: string
-  index: string
-  domain: string
-  title: string
-  isPlaceholder: boolean
-  placeholderNote: string
-  description: string
-  technologies: string[]
-  githubUrl: string
-  demoUrl: string | null
-  accentTone: string
-  blueprintCode: string
-}
-
 export interface JourneyMilestone {
   id: string
   period: string
@@ -294,69 +279,6 @@ export const SKILLS: SkillItem[] = [
   },
 ]
 
-export const PROJECT_SLOTS: ProjectSlot[] = [
-  {
-    id: 'slot-java-oop',
-    index: '01',
-    domain: 'JAVA & OOP PRACTICE // EDITABLE SLOT',
-    title: 'Java Console & OOP Project [Placeholder]',
-    isPlaceholder: true,
-    placeholderNote: 'Replace title, visual preview & GitHub repo URL in src/data/portfolio.ts',
-    description:
-      'An editable showcase slot reserved for an upcoming Java and Object-Oriented Programming project—practicing clean class hierarchies, input handling, and core problem solving.',
-    technologies: ['Java', 'OOP', 'Git', 'VS Code'],
-    githubUrl: 'https://github.com/deba710',
-    demoUrl: null,
-    accentTone: '#d4a373',
-    blueprintCode: 'JAVA // SLOT-01',
-  },
-  {
-    id: 'slot-web-fundamentals',
-    index: '02',
-    domain: 'WEB FUNDAMENTALS // EDITABLE SLOT',
-    title: 'Interactive Web Build [Placeholder]',
-    isPlaceholder: true,
-    placeholderNote: 'Replace with your HTML, CSS, and JavaScript project link',
-    description:
-      'Reserved showcase slot for a responsive web project built while mastering semantic HTML, modern CSS layouts, and JavaScript DOM interactivity.',
-    technologies: ['HTML', 'CSS', 'JavaScript', 'GitHub'],
-    githubUrl: 'https://github.com/deba710',
-    demoUrl: null,
-    accentTone: '#6f8695',
-    blueprintCode: 'WEB // SLOT-02',
-  },
-  {
-    id: 'slot-sql-backend',
-    index: '03',
-    domain: 'SQL & BACKEND STUDY // EDITABLE SLOT',
-    title: 'Database & API Learning Project [Placeholder]',
-    isPlaceholder: true,
-    placeholderNote: 'Insert repository and notes once your first backend/SQL build is ready',
-    description:
-      'Dedicated space for an exploratory project connecting basic frontend forms with backend request handling, API fundamentals, and structured SQL data concepts.',
-    technologies: ['SQL Fundamentals', 'APIs', 'Backend Basics', 'Git'],
-    githubUrl: 'https://github.com/deba710',
-    demoUrl: null,
-    accentTone: '#c79263',
-    blueprintCode: 'SQL // SLOT-03',
-  },
-  {
-    id: 'slot-experiment-lab',
-    index: '04',
-    domain: 'LEARNING SANDBOX // EDITABLE SLOT',
-    title: 'First-Year Engineering Lab [Placeholder]',
-    isPlaceholder: true,
-    placeholderNote: 'Swap with your upcoming hackathon prototype or coursework build',
-    description:
-      'An open showcase slot for a small, authentic 1st-year experiment—documenting what I tried, what broke, and what I learned along the way.',
-    technologies: ['Java', 'JavaScript', 'VS Code', 'GitHub'],
-    githubUrl: 'https://github.com/deba710',
-    demoUrl: null,
-    accentTone: '#8da1ad',
-    blueprintCode: 'LAB // SLOT-04',
-  },
-]
-
 export const JOURNEY_MILESTONES: JourneyMilestone[] = [
   {
     id: 'fiem-btech',
@@ -400,13 +322,13 @@ export const JOURNEY_MILESTONES: JourneyMilestone[] = [
   },
   {
     id: 'upcoming-milestones',
-    period: 'UPCOMING // EDITABLE',
-    tag: 'MILESTONES & HACKATHONS',
-    title: 'Hackathons, Builds & Reflections [Editable Slot]',
-    subtitle: 'Room for Upcoming Student Milestones',
+    period: 'LOOKING AHEAD',
+    tag: 'NEXT MILESTONES',
+    title: 'Student Builds, Hackathons & Deeper CS',
+    subtitle: 'Upcoming Undergraduate Learning Goals',
     description:
-      'An editable timeline chapter reserved for upcoming college hackathons, first shipped repositories on GitHub (@deba710), and real milestones I earn ahead.',
-    highlights: ['Editable Slot', 'GitHub @deba710', 'Active Learning'],
+      'Continuing to practice Java problem solving, build clean web projects on GitHub (@deba710), participate in college hackathons, and strengthen core CS and backend skills.',
+    highlights: ['GitHub @deba710', 'Active Learning', 'Continuous Practice'],
     isEditableSlot: true,
   },
 ]

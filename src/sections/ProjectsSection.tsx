@@ -1,523 +1,427 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Code2, ExternalLink, FolderGit2, Terminal, X } from 'lucide-react'
-import { FragmentTransitionStage } from '../components/FragmentTransitionStage'
-import { MagneticButton } from '../components/MagneticButton'
+import React, { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Calendar,
+  Compass,
+  ExternalLink,
+  FolderGit2,
+  RefreshCw,
+  Star,
+} from 'lucide-react'
 import {
   HairlineDraw,
+  LineMaskHeading,
   RevealMask,
   SpotlightSurface,
 } from '../components/MotionPrimitives'
-import { SectionEntryHold } from '../components/SectionEntryHold'
-import { PROJECT_SLOTS, type ProjectSlot } from '../data/portfolio'
-import { FRAGMENT_PRESETS } from '../lib/fragments'
+import type { ObservatoryRepo } from '../data/projects'
+import { PROFILE } from '../data/portfolio'
+import { useBuildObservatory } from '../hooks/useBuildObservatory'
+import { formatRepoUpdatedDate } from '../services/githubProjects'
 import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
 import { MOTION } from '../lib/motion'
 
-interface ProjectVisualMockupProps {
-  project: ProjectSlot
-  compact?: boolean
-}
-
-/**
- * Distinct architectural UI/code mockups for each editable project slot.
- * Communicates technical domain visually while staying strictly honest about placeholder status.
- */
-const ProjectVisualMockup: React.FC<ProjectVisualMockupProps> = ({
-  project,
-  compact = false,
-}) => {
-  const renderDomainMockup = () => {
-    switch (project.id) {
-      case 'slot-java-oop':
-        return (
-          <div className="mx-auto w-full max-w-md rounded-sm border border-white/12 bg-[#07070b]/95 shadow-xl transition-transform duration-500 group-hover:scale-[1.03]">
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#0d0d14] px-3.5 py-2 font-mono text-[10px] text-[#98938a]">
-              <span className="flex items-center gap-1.5 text-[#d4a373]">
-                <Terminal className="h-3 w-3" />
-                Main.java
-              </span>
-              <span>JDK // CONSOLE</span>
-            </div>
-            <div className="space-y-1 px-4 py-3 font-mono text-[10px] sm:text-[11px] leading-relaxed text-[#f2efe9]/85">
-              <p>
-                <span className="text-[#d4a373]">public class</span> App {'{'}
-              </p>
-              <p className="pl-3 text-[#98938a]">
-                // Replace with your real Java OOP module
-              </p>
-              <p className="pl-3">
-                <span className="text-[#6f8695]">System</span>.out.println(
-                <span className="text-emerald-300/90">&quot;Slot 01 Ready&quot;</span>);
-              </p>
-              <p>{'}'}</p>
-            </div>
-            <div className="border-t border-white/10 bg-[#050508] px-4 py-2 font-mono text-[10px] text-emerald-300/80">
-              $ javac Main.java &amp;&amp; java Main → Slot 01 Ready
-            </div>
-          </div>
-        )
-
-      case 'slot-web-fundamentals':
-        return (
-          <div className="mx-auto w-full max-w-md rounded-sm border border-white/12 bg-[#07070b]/95 shadow-xl transition-transform duration-500 group-hover:scale-[1.03]">
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#0d0d14] px-3.5 py-2">
-              <div className="flex gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-white/20" />
-                <span className="h-2 w-2 rounded-full bg-white/20" />
-                <span className="h-2 w-2 rounded-full bg-[#d4a373]/60" />
-              </div>
-              <span className="font-mono text-[9px] tracking-[0.16em] text-[#98938a]">
-                HTML • CSS • JS
-              </span>
-            </div>
-            <div className="grid grid-cols-12 gap-2.5 p-4">
-              <div className="col-span-7 space-y-2">
-                <div className="h-2.5 w-3/4 rounded-xs bg-[#f2efe9]/25" />
-                <div className="h-2 w-full rounded-xs bg-white/10" />
-                <div className="h-2 w-5/6 rounded-xs bg-white/10" />
-                <div className="mt-3 flex gap-1.5">
-                  <span className="h-4 w-4 rounded-full bg-[#060608] ring-1 ring-white/25" />
-                  <span className="h-4 w-4 rounded-full bg-[#d4a373]" />
-                  <span className="h-4 w-4 rounded-full bg-[#f2efe9]" />
-                </div>
-              </div>
-              <div className="col-span-5 flex flex-col justify-between rounded-xs border border-white/10 bg-[#0c0c13] p-2.5 font-mono text-[9px] text-[#98938a]">
-                <span className="text-[#d4a373]">GRID / FLEX</span>
-                <span>390px ↔ 1440px</span>
-              </div>
-            </div>
-          </div>
-        )
-
-      case 'slot-sql-backend':
-        return (
-          <div className="mx-auto w-full max-w-md rounded-sm border border-white/12 bg-[#07070b]/95 shadow-xl transition-transform duration-500 group-hover:scale-[1.03]">
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#0d0d14] px-3.5 py-2 font-mono text-[10px] text-[#98938a]">
-              <span className="text-[#d4a373]">SQL // SCHEMA</span>
-              <span className="text-emerald-300/80">200 OK</span>
-            </div>
-            <div className="grid grid-cols-3 border-b border-white/8 px-4 py-2 font-mono text-[9px] text-[#d4a373] uppercase">
-              <span>id</span>
-              <span>module</span>
-              <span>stage</span>
-            </div>
-            <div className="space-y-1.5 px-4 py-2.5 font-mono text-[10px] text-[#98938a]">
-              <div className="grid grid-cols-3 text-[#f2efe9]/85">
-                <span>01</span>
-                <span>queries</span>
-                <span className="text-[#d4a373]">exploring</span>
-              </div>
-              <div className="grid grid-cols-3">
-                <span>02</span>
-                <span>rest_api</span>
-                <span>exploring</span>
-              </div>
-            </div>
-          </div>
-        )
-
-      default:
-        return (
-          <div className="mx-auto w-full max-w-md rounded-sm border border-white/12 bg-[#07070b]/95 p-4 shadow-xl transition-transform duration-500 group-hover:scale-[1.03]">
-            <div className="flex items-center justify-between font-mono text-[10px] text-[#98938a]">
-              <span className="text-[#d4a373]">SANDBOX // GIT</span>
-              <span>BRANCH: MAIN</span>
-            </div>
-            <div className="mt-3 space-y-2 border-l border-[#d4a373]/40 pl-3 font-mono text-[10px] text-[#f2efe9]/80">
-              <p>commit 01 — initial experiment setup</p>
-              <p className="text-[#98938a]">commit 02 — editable build notes</p>
-            </div>
-          </div>
-        )
-    }
-  }
-
-  return (
-    <SpotlightSurface
-      className={`rounded-sm border border-white/12 bg-[#0b0b10] transition-colors duration-300 group-hover:border-[#d4a373]/45 ${
-        compact ? 'aspect-[16/9]' : 'aspect-[16/10]'
-      }`}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(circle at 75% 25%, ${project.accentTone}1c, transparent 58%), linear-gradient(145deg, #111119 0%, #07070b 100%)`,
-        }}
-      />
-
-      <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 font-mono text-[9px] sm:text-[10px] tracking-[0.18em] uppercase">
-          <span className="rounded-full border border-white/15 bg-[#060608]/85 px-3 py-1 text-[#f2efe9]">
-            {project.blueprintCode}
-          </span>
-          <span className="rounded-full border border-[#d4a373]/40 bg-[#d4a373]/12 px-3 py-1 text-[#e9c49a]">
-            Editable Slot
-          </span>
-        </div>
-
-        <div className="my-auto py-2">{renderDomainMockup()}</div>
-
-        <div className="flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[9px] sm:text-[10px] tracking-[0.12em] text-[#98938a]">
-          <span className="truncate">{project.placeholderNote}</span>
-        </div>
-      </div>
-    </SpotlightSurface>
-  )
-}
-
 export const ProjectsSection: React.FC = () => {
-  const [modalProject, setModalProject] = useState<ProjectSlot | null>(null)
+  const { source, repos, errorReason, refresh } = useBuildObservatory()
   const listRef = useRef<HTMLDivElement>(null)
   const reduced = prefersReducedMotion()
 
   useEffect(() => {
-    if (!modalProject) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setModalProject(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modalProject])
-
-  useEffect(() => {
     const container = listRef.current
-    if (!container || reduced) return
+    if (!container || reduced || source === 'loading') return
 
     const mobile = isMobileViewport()
+    const items = container.querySelectorAll<HTMLElement>('[data-observatory-card]')
+    if (!items.length) return
 
     const ctx = gsap.context(() => {
-      const cards = container.querySelectorAll('[data-project-card]')
-      cards.forEach((card) => {
-        const media = card.querySelector('[data-project-media]')
-        const copy = card.querySelector('[data-project-copy]')
-
-        if (media) {
-          gsap.fromTo(
-            media,
-            {
-              y: mobile ? 18 : 32,
-              scale: 0.96,
-              opacity: 0.35,
-              clipPath: mobile ? 'none' : 'inset(8% 0% 0% 0%)',
-            },
-            {
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              clipPath: mobile ? 'none' : 'inset(0% 0% 0% 0%)',
-              duration: MOTION.duration.slow,
-              ease: MOTION.ease.editorial,
-              clearProps: 'clipPath',
-              scrollTrigger: {
-                trigger: card,
-                start: 'top 84%',
-                once: true,
-              },
-            }
-          )
+      gsap.fromTo(
+        items,
+        {
+          y: mobile ? MOTION.distance.subtle : MOTION.distance.standard,
+          opacity: 0,
+          ...(mobile ? {} : { rotationX: 5, transformPerspective: 1100 }),
+        },
+        {
+          y: 0,
+          opacity: 1,
+          ...(mobile ? {} : { rotationX: 0 }),
+          duration: MOTION.duration.base,
+          stagger: MOTION.stagger.normal,
+          ease: MOTION.ease.editorial,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: container,
+            start: 'top 86%',
+            once: true,
+          },
         }
-
-        if (copy) {
-          gsap.fromTo(
-            copy,
-            {
-              y: mobile ? 16 : 26,
-              opacity: 0,
-              ...(mobile ? {} : { filter: 'blur(4px)' }),
-            },
-            {
-              y: 0,
-              opacity: 1,
-              ...(mobile ? {} : { filter: 'blur(0px)' }),
-              duration: MOTION.duration.base,
-              delay: 0.08,
-              ease: MOTION.ease.editorial,
-              clearProps: 'filter,transform',
-              scrollTrigger: {
-                trigger: card,
-                start: 'top 82%',
-                once: true,
-              },
-            }
-          )
-        }
-      })
+      )
     }, container)
 
     return () => ctx.revert()
-  }, [reduced])
+  }, [source, repos.length, reduced])
 
-  const firstProject = PROJECT_SLOTS[0]
-  const middleProjects = PROJECT_SLOTS.slice(1, 3)
-  const lastProject = PROJECT_SLOTS[3]
+  const featuredRepo = repos.find((r) => r.isFeatured) ?? null
+  const secondaryRepos = featuredRepo
+    ? repos.filter((r) => r.id !== featuredRepo.id)
+    : repos
 
-  const renderProjectDetails = (project: ProjectSlot, compact = false) => (
-    <div className="flex flex-col justify-center space-y-3.5 sm:space-y-4">
-      <div className="flex items-center gap-3 font-mono text-[10px] sm:text-[11px] tracking-[0.2em] uppercase">
-        <span className="text-[#d4a373]">PROJECT {project.index}</span>
-        <span className="h-px w-7 bg-white/20" />
-        <span className="truncate text-[#98938a]">{project.domain}</span>
-      </div>
+  const isLiveGitHub = source === 'github'
 
-      <h3
-        className={`font-display font-bold tracking-[-0.025em] text-[#f2efe9] ${
-          compact
-            ? 'text-xl sm:text-3xl lg:text-[2.15rem]'
-            : 'text-2xl sm:text-3xl lg:text-4xl'
-        }`}
-      >
-        {project.title}
-      </h3>
+  const renderRepoMetaPills = (repo: ObservatoryRepo) => {
+    const updatedLabel = formatRepoUpdatedDate(repo.pushedAt ?? repo.updatedAt)
+    return (
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+        {repo.language && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.04] px-3 py-1 text-[#f2efe9]">
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: repo.accentTone }}
+            />
+            {repo.language}
+          </span>
+        )}
 
-      <p
-        className={`font-sans text-xs sm:text-sm md:text-[15px] leading-relaxed text-[#98938a] ${
-          compact ? 'line-clamp-2 sm:line-clamp-none' : ''
-        }`}
-      >
-        {project.description}
-      </p>
-
-      <div className="flex flex-wrap gap-1.5 sm:gap-2">
-        {project.technologies.map((tech) => (
+        {repo.topics.map((topic) => (
           <span
-            key={tech}
-            className="rounded-full border border-white/12 bg-white/[0.03] px-3 py-1 font-mono text-[10px] tracking-[0.1em] text-[#f2efe9]/90"
+            key={topic}
+            className="rounded-md border border-white/10 bg-white/[0.025] px-2.5 py-0.5 text-[#98938a]"
           >
-            {tech}
+            {topic}
           </span>
         ))}
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
-        <MagneticButton
-          href={project.githubUrl}
-          target="_blank"
-          rel="noreferrer"
-          cursorLabel="CODE"
-          className="rounded-full border border-white/20 bg-white/[0.04] px-4 py-2 sm:px-5 sm:py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#f2efe9] uppercase hover:border-[#d4a373] hover:text-[#d4a373]"
-        >
-          <FolderGit2 className="h-3.5 w-3.5" />
-          <span>GitHub</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </MagneticButton>
+        {isLiveGitHub && repo.stars !== null && (
+          <span
+            title="Live star count fetched from GitHub API"
+            className="inline-flex items-center gap-1 rounded-full border border-[#d4a373]/35 bg-[#d4a373]/10 px-2.5 py-0.5 text-[#e9c49a]"
+          >
+            <Star className="h-3 w-3" />
+            <span>{repo.stars} Live GitHub</span>
+          </span>
+        )}
 
-        {project.demoUrl ? (
-          <MagneticButton
-            href={project.demoUrl}
-            target="_blank"
-            rel="noreferrer"
-            cursorLabel="LIVE"
-            className="rounded-full bg-[#f2efe9] px-4 py-2 sm:px-5 sm:py-2.5 font-mono text-[11px] font-medium tracking-[0.14em] text-[#060608] uppercase hover:bg-[#d4a373]"
-          >
-            <span>Live Demo</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </MagneticButton>
-        ) : (
-          <MagneticButton
-            onClick={() => setModalProject(project)}
-            cursorLabel="SLOT"
-            className="rounded-full border border-[#d4a373]/40 bg-[#d4a373]/10 px-4 py-2 sm:px-5 sm:py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#e9c49a] uppercase hover:bg-[#d4a373]/20"
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            <span>Slot Info</span>
-          </MagneticButton>
+        {updatedLabel && (
+          <span className="inline-flex items-center gap-1 text-[#98938a]">
+            <Calendar className="h-3 w-3 text-[#6f8695]" />
+            <span>Updated {updatedLabel}</span>
+          </span>
         )}
       </div>
-    </div>
-  )
+    )
+  }
 
-  const renderExitShowcase = (isReplica: boolean) => (
-    <div className="relative flex h-full w-full flex-col justify-between bg-[#08080c] editorial-grid-bg px-5 pb-8 pt-24 sm:px-8 sm:pb-12 sm:pt-28 md:px-12 lg:px-16">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 22% 35%, rgba(141, 161, 173, 0.09), transparent 52%)',
-        }}
-      />
+  const renderRepoLinks = (repo: ObservatoryRepo) => (
+    <div className="flex flex-wrap items-center gap-3 pt-1">
+      <a
+        href={repo.htmlUrl}
+        target="_blank"
+        rel="noreferrer"
+        data-cursor-label="GITHUB"
+        className="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-4 py-2 font-mono text-[10.5px] tracking-[0.14em] text-[#f2efe9] uppercase transition-colors hover:border-[#d4a373] hover:text-[#d4a373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+      >
+        <FolderGit2 className="h-3.5 w-3.5" />
+        <span>View Repository</span>
+        <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
+      </a>
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col justify-between">
-        <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase">
-          <span className="text-[#d4a373]">04 // SELECTED WORKS — FINALE</span>
-          <span>SLOT 04 OF 04</span>
-        </div>
-
-        <div className="my-auto grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-12">
-          <div className={`lg:col-span-7 ${isReplica ? '' : 'group'}`}>
-            <ProjectVisualMockup project={lastProject} compact />
-          </div>
-          <div className="lg:col-span-5">{renderProjectDetails(lastProject, true)}</div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[10px] tracking-[0.22em] text-[#98938a] uppercase">
-          <span>EDITABLE IN src/data/portfolio.ts</span>
-          <span className="text-[#f2efe9]/75">NEXT: TRAJECTORY</span>
-        </div>
-      </div>
+      {repo.homepageUrl && (
+        <a
+          href={repo.homepageUrl}
+          target="_blank"
+          rel="noreferrer"
+          data-cursor-label="LIVE"
+          className="group inline-flex items-center gap-2 rounded-full bg-[#f2efe9] px-4 py-2 font-mono text-[10.5px] font-medium tracking-[0.14em] text-[#060608] uppercase transition-colors hover:bg-[#d4a373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+        >
+          <span>Live Deployment</span>
+          <ExternalLink className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
+        </a>
+      )}
     </div>
   )
 
   return (
     <section
       id="projects"
-      aria-label="Selected projects and editable showcase slots"
-      className={`relative ${reduced ? '' : '-mt-[190vh]'}`}
-      style={{ zIndex: 30 }}
+      aria-label="Build Observatory and public GitHub repositories"
+      className="relative border-t border-white/8 bg-[#07070b] editorial-grid-bg px-5 py-24 sm:px-8 sm:py-28 md:px-12 lg:px-16 xl:px-24"
     >
-      {/* Opening 100vh Frame: Header + Editorial Showcase 01 */}
-      <SectionEntryHold anchorId="projects" overlapSelf={false} tearVh={90}>
-        <div className="relative flex h-full w-full flex-col justify-between bg-[#07070b] editorial-grid-bg px-5 pb-6 pt-22 sm:px-8 sm:pb-10 sm:pt-26 md:px-12 lg:px-16">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 75% 28%, rgba(212, 163, 115, 0.085), transparent 50%)',
-            }}
-          />
-
-          <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col justify-between">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 sm:pb-4 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase">
-              <span className="text-[#d4a373]">04 // SELECTED WORKS</span>
-              <span>CURATED EDITABLE PROJECT SLOTS</span>
-            </div>
-
-            <div className="my-auto grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-5">{renderProjectDetails(firstProject, true)}</div>
-              <div className="lg:col-span-7 group">
-                <ProjectVisualMockup project={firstProject} compact />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[10px] tracking-[0.2em] text-[#98938a] uppercase">
-              <span>SLOT 01 OF 04 • HONEST STUDENT ARCHIVE</span>
-              <span className="text-[#d4a373]">↓ MORE SLOTS</span>
-            </div>
-          </div>
-        </div>
-      </SectionEntryHold>
-
-      {/* Scrollable Middle Showcases (Slots 02 & 03) */}
       <div
-        ref={listRef}
-        className="relative bg-[#07070b] px-5 py-14 sm:px-8 sm:py-20 md:px-12 lg:px-16"
-      >
-        <div className="mx-auto max-w-7xl space-y-14 sm:space-y-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <RevealMask>
-              <p className="font-mono text-[10px] tracking-[0.24em] text-[#d4a373] uppercase">
-                UPCOMING BUILDS
-              </p>
-              <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#f2efe9]">
-                Practice &amp; Experimentation Archive
-              </h2>
-            </RevealMask>
-            <p className="max-w-md font-sans text-xs sm:text-sm text-[#98938a]">
-              Clearly labeled slots prepared for upcoming Java, web fundamentals, and
-              database builds—no invented achievements or fabricated demos.
-            </p>
-          </div>
-
-          <HairlineDraw className="h-px w-full bg-white/10" />
-
-          {middleProjects.map((project, idx) => {
-            const reverse = idx % 2 === 1
-            return (
-              <article
-                key={project.id}
-                data-project-card
-                className="grid grid-cols-1 items-center gap-8 border-b border-white/10 pb-14 last:border-b-0 last:pb-0 lg:grid-cols-12 lg:gap-12"
-              >
-                <div
-                  data-project-media
-                  className={`group lg:col-span-7 ${reverse ? 'lg:order-2' : 'lg:order-1'}`}
-                >
-                  <ProjectVisualMockup project={project} />
-                </div>
-                <div
-                  data-project-copy
-                  className={`lg:col-span-5 ${reverse ? 'lg:order-1' : 'lg:order-2'}`}
-                >
-                  {renderProjectDetails(project)}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Exit Transition Stage */}
-      <FragmentTransitionStage
-        preTearVh={22}
-        tearVh={90}
-        preset={FRAGMENT_PRESETS.projectsToJourney}
-        zIndex={30}
-        renderStage={renderExitShowcase}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 24% 28%, rgba(212, 163, 115, 0.06), transparent 50%), radial-gradient(circle at 80% 72%, rgba(111, 134, 149, 0.05), transparent 48%)',
+        }}
       />
 
-      {/* Editable Demo Placeholder Modal */}
-      {modalProject && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="placeholder-modal-title"
-          className="fixed inset-0 z-[700] flex items-center justify-center bg-[#060608]/85 p-5 backdrop-blur-md"
-          onClick={() => setModalProject(null)}
-        >
-          <div
-            className="relative w-full max-w-lg rounded-sm border border-white/15 bg-[#0e0e14] p-6 sm:p-8 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setModalProject(null)}
-              aria-label="Close modal"
-              className="absolute right-4 top-4 rounded-full border border-white/15 p-2 text-[#98938a] hover:text-[#f2efe9]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+      <div ref={listRef} className="relative z-10 mx-auto max-w-7xl">
+        {/* Header Band */}
+        <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <RevealMask>
+              <p className="mb-3 font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase">
+                04 // BUILD OBSERVATORY
+              </p>
+            </RevealMask>
 
-            <p className="font-mono text-[10px] tracking-[0.22em] text-[#d4a373] uppercase">
-              {modalProject.blueprintCode} // PLACEHOLDER NOTICE
-            </p>
-            <h4
-              id="placeholder-modal-title"
-              className="mt-2 font-display text-2xl font-bold text-[#f2efe9]"
+            <LineMaskHeading
+              as="h2"
+              className="font-display text-3xl sm:text-5xl lg:text-[3.25rem] font-bold leading-[1.02] tracking-[-0.03em] text-[#f2efe9]"
             >
-              {modalProject.title}
-            </h4>
-            <p className="mt-3 font-sans text-sm leading-relaxed text-[#98938a]">
-              This showcase slot intentionally uses an editable placeholder rather than a
-              fabricated demo. Once this project is ready, update{' '}
-              <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#e9c49a]">
-                src/data/portfolio.ts
-              </code>{' '}
-              with the live deployment URL, visual preview, and repository details.
-            </p>
+              Public GitHub Repositories
+            </LineMaskHeading>
+          </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+          <RevealMask delay={0.08} className="max-w-md space-y-3">
+            <p className="font-sans text-sm sm:text-[15px] leading-relaxed text-[#98938a]">
+              Real public repositories from{' '}
               <a
-                href={modalProject.githubUrl}
+                href={PROFILE.links.github}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#f2efe9] px-5 py-2.5 font-mono text-xs font-medium tracking-[0.12em] text-[#060608] uppercase hover:bg-[#d4a373]"
+                className="editorial-link text-[#f2efe9] hover:text-[#d4a373]"
               >
-                <span>Visit GitHub Profile</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                github.com/deba710
               </a>
-              <button
-                type="button"
-                onClick={() => setModalProject(null)}
-                className="rounded-full border border-white/15 px-5 py-2.5 font-mono text-xs tracking-[0.12em] text-[#98938a] uppercase hover:text-[#f2efe9]"
-              >
-                Close
-              </button>
-            </div>
+              —honestly categorized by evidence as projects, experiments, or ongoing work
+              in progress.
+            </p>
+          </RevealMask>
+        </div>
+
+        {/* Telemetry Status Strip */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0b10]/90 px-4 py-3 font-mono text-[10px] tracking-[0.14em] uppercase">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {source === 'loading' && (
+              <>
+                <span className="h-2 w-2 rounded-full bg-[#d4a373] animate-pulse" />
+                <span className="text-[#e9c49a]">
+                  Syncing public repositories from GitHub (@deba710)...
+                </span>
+              </>
+            )}
+
+            {source === 'github' && (
+              <>
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="text-[#f2efe9]">
+                  Live GitHub Feed • {repos.length}{' '}
+                  {repos.length === 1 ? 'Repository' : 'Repositories'}
+                </span>
+              </>
+            )}
+
+            {source === 'fallback' && (
+              <>
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#d4a373]" aria-hidden="true" />
+                <span className="text-[#e9c49a]">
+                  Saved Repository Snapshot
+                </span>
+                {errorReason && (
+                  <span className="text-[#c8c2b8] normal-case tracking-normal">
+                    {errorReason}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className="ml-1 inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-[9.5px] text-[#f2efe9] hover:border-[#d4a373] hover:text-[#d4a373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+              </>
+            )}
+
+            {source === 'empty' && (
+              <>
+                <span className="h-2 w-2 rounded-full bg-[#6f8695]" />
+                <span className="text-[#98938a]">
+                  GitHub Live Feed • 0 Public Repositories Found
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Link
+              to="/universe?world=projects"
+              className="inline-flex items-center gap-1.5 text-[#d4a373] transition-colors hover:text-[#e9c49a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a373]"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Explore in 3D Universe</span>
+            </Link>
           </div>
         </div>
-      )}
+
+        <HairlineDraw className="mb-10 h-px w-full bg-white/10" />
+
+        {/* Loading State */}
+        {source === 'loading' && (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="h-56 animate-pulse rounded-2xl border border-white/10 bg-[#0b0b10] p-6"
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Honest Empty State */}
+        {source === 'empty' && (
+          <div className="rounded-2xl border border-white/12 bg-[#0a0a0f]/95 p-8 sm:p-10 text-center space-y-4">
+            <p className="font-mono text-[10px] tracking-[0.22em] text-[#d4a373] uppercase">
+              BUILD LOG COMING SOON
+            </p>
+            <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#f2efe9]">
+              Learning in Progress
+            </h3>
+            <p className="mx-auto max-w-lg font-sans text-sm text-[#98938a]">
+              No qualifying public repositories are currently listed on{' '}
+              <span className="text-[#f2efe9]">github.com/deba710</span>. New builds
+              will appear here automatically as they are published.
+            </p>
+            <a
+              href={PROFILE.links.github}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 font-mono text-xs text-[#f2efe9] uppercase hover:border-[#d4a373] hover:text-[#d4a373]"
+            >
+              <span>Visit @deba710 on GitHub</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        )}
+
+        {/* Featured Observatory Card (only when real repository evidence warrants it) */}
+        {source !== 'loading' && featuredRepo && (
+          <div data-observatory-card className="mb-8">
+            <SpotlightSurface
+              as="article"
+              tilt
+              maxTilt={2.0}
+              className="rounded-2xl border border-[#d4a373]/30 bg-[#0a0a10]/95 p-6 sm:p-8 shadow-xl transition-[border-color] duration-300 hover:border-[#d4a373]/60"
+            >
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+                <div className="lg:col-span-8 space-y-4">
+                  <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase">
+                    <span className="text-[#d4a373]">
+                      {featuredRepo.blueprintCode} • FEATURED
+                    </span>
+                    <span className="rounded-full border border-[#d4a373]/40 bg-[#d4a373]/12 px-2.5 py-0.5 text-[9.5px] text-[#e9c49a]">
+                      {featuredRepo.classification}
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[#f2efe9]">
+                    {featuredRepo.name}
+                  </h3>
+
+                  {featuredRepo.description ? (
+                    <p className="max-w-2xl font-sans text-sm sm:text-[15.5px] leading-relaxed text-[#98938a]">
+                      {featuredRepo.description}
+                    </p>
+                  ) : (
+                    <p className="font-sans text-sm italic text-[#6f8695]">
+                      No repository description provided on GitHub.
+                    </p>
+                  )}
+
+                  {renderRepoMetaPills(featuredRepo)}
+                  {renderRepoLinks(featuredRepo)}
+                </div>
+
+                {/* Honest Verified Telemetry Panel (no fabricated screenshots or metrics) */}
+                <div className="lg:col-span-4 rounded-xl border border-white/10 bg-[#07070b] p-5 font-mono text-xs space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2.5 text-[10px] tracking-[0.18em] text-[#98938a] uppercase">
+                    <span className="text-[#d4a373]">OBSERVATORY RECORD</span>
+                    <span>{isLiveGitHub ? 'LIVE' : 'LOCAL'}</span>
+                  </div>
+                  <div className="space-y-2 text-[11px]">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#98938a]">Repository</span>
+                      <span className="truncate text-[#f2efe9]">{featuredRepo.fullName}</span>
+                    </div>
+                    {featuredRepo.language && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#98938a]">Language</span>
+                        <span className="text-[#f2efe9]">{featuredRepo.language}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#98938a]">Status</span>
+                      <span className="text-[#e9c49a]">{featuredRepo.classification}</span>
+                    </div>
+                    {isLiveGitHub && featuredRepo.stars !== null && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#98938a]">Stars (GitHub)</span>
+                        <span className="text-[#f2efe9]">{featuredRepo.stars}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </SpotlightSurface>
+          </div>
+        )}
+
+        {/* Supporting Repositories Grid (Adapts cleanly to 1, 2, or 3+ repos) */}
+        {source !== 'loading' && secondaryRepos.length > 0 && (
+          <div
+            className={`grid grid-cols-1 gap-6 ${
+              secondaryRepos.length === 1
+                ? 'max-w-3xl'
+                : secondaryRepos.length === 2
+                  ? 'md:grid-cols-2'
+                  : 'md:grid-cols-2 lg:grid-cols-3'
+            }`}
+          >
+            {secondaryRepos.map((repo) => (
+              <div key={repo.id} data-observatory-card className="h-full">
+                <SpotlightSurface
+                  as="article"
+                  tilt
+                  maxTilt={2.4}
+                  className="group flex h-full flex-col justify-between rounded-2xl border border-white/10 bg-[#0a0a0f]/95 p-6 transition-[border-color] duration-300 hover:border-[#d4a373]/45"
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.18em] uppercase">
+                      <span className="text-[#d4a373]">{repo.blueprintCode}</span>
+                      <span className="rounded-full border border-white/12 bg-white/[0.03] px-2.5 py-0.5 text-[9.5px] text-[#98938a]">
+                        {repo.classification}
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#f2efe9] transition-colors group-hover:text-[#e9c49a]">
+                      {repo.name}
+                    </h3>
+
+                    {repo.description ? (
+                      <p className="font-sans text-xs sm:text-sm leading-relaxed text-[#98938a]">
+                        {repo.description}
+                      </p>
+                    ) : (
+                      <p className="font-sans text-xs sm:text-sm italic text-[#6f8695]">
+                        No description provided on GitHub yet.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-6 space-y-4 border-t border-white/8 pt-4">
+                    {renderRepoMetaPills(repo)}
+                    {renderRepoLinks(repo)}
+                  </div>
+                </SpotlightSurface>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
