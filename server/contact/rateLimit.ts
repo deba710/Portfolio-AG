@@ -13,19 +13,30 @@ export interface RateLimitDecision {
   remaining: number
 }
 
+export interface RateLimitOptions {
+  windowMs?: number
+  maxRequests?: number
+}
+
 /**
  * Lightweight sliding-window rate limiter keyed by client identifier.
  * Effective in persistent Node processes and warm serverless instances.
  * For distributed edge deployments, back this interface with Redis/Upstash KV.
  */
-export function checkRateLimit(key: string, now = Date.now()): RateLimitDecision {
+export function checkRateLimit(
+  key: string,
+  now = Date.now(),
+  options?: RateLimitOptions
+): RateLimitDecision {
+  const windowMs = options?.windowMs ?? WINDOW_MS
+  const maxRequests = options?.maxRequests ?? MAX_REQUESTS_PER_WINDOW
   const entry = buckets.get(key) ?? { timestamps: [] }
-  const cutoff = now - WINDOW_MS
+  const cutoff = now - windowMs
   const active = entry.timestamps.filter((t) => t > cutoff)
 
-  if (active.length >= MAX_REQUESTS_PER_WINDOW) {
+  if (active.length >= maxRequests) {
     const oldest = active[0]
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + WINDOW_MS - now) / 1000))
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000))
     buckets.set(key, { timestamps: active })
     return {
       allowed: false,
@@ -49,6 +60,6 @@ export function checkRateLimit(key: string, now = Date.now()): RateLimitDecision
   return {
     allowed: true,
     retryAfterSeconds: 0,
-    remaining: MAX_REQUESTS_PER_WINDOW - active.length,
+    remaining: maxRequests - active.length,
   }
 }
