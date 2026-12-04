@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { handleChatRequest } from './server/chat/handler.ts'
 import { handleContactRequest } from './server/contact/handler.ts'
 
 const MAX_BODY_BYTES = 32 * 1024
@@ -37,7 +38,26 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
-function contactApiPlugin(serverEnv: Record<string, string>): Plugin {
+function resolveClientIp(req: IncomingMessage): string {
+  const forwarded = req.headers['x-forwarded-for']
+  if (typeof forwarded === 'string' && forwarded.length > 0) {
+    return forwarded.split(',')[0].trim()
+  }
+  return req.socket?.remoteAddress || '127.0.0.1'
+}
+
+function writeOutcome(
+  res: ServerResponse,
+  outcome: { status: number; headers: Record<string, string>; body: unknown }
+) {
+  res.statusCode = outcome.status
+  for (const [key, value] of Object.entries(outcome.headers)) {
+    res.setHeader(key, value)
+  }
+  res.end(JSON.stringify(outcome.body))
+}
+
+function portfolioApiPlugin(serverEnv: Record<string, string>): Plugin {
   const attachMiddleware = (
     middlewares: { use: (path: string, fn: (req: IncomingMessage, res: ServerResponse) => void) => void }
   ) => {
@@ -61,15 +81,9 @@ function contactApiPlugin(serverEnv: Record<string, string>): Plugin {
         }
       }
 
-      const forwarded = req.headers['x-forwarded-for']
-      const clientIp =
-        typeof forwarded === 'string' && forwarded.length > 0
-          ? forwarded.split(',')[0].trim()
-          : req.socket?.remoteAddress || '127.0.0.1'
-
       const outcome = await handleContactRequest({
         method: req.method || 'GET',
-        clientIp,
+        clientIp: resolveClientIp(req),
         body,
         env: {
           EMAIL_PROVIDER: serverEnv.EMAIL_PROVIDER,
@@ -80,16 +94,47 @@ function contactApiPlugin(serverEnv: Record<string, string>): Plugin {
         },
       })
 
-      res.statusCode = outcome.status
-      for (const [key, value] of Object.entries(outcome.headers)) {
-        res.setHeader(key, value)
+      writeOutcome(res, outcome)
+    })
+
+    middlewares.use('/api/chat', async (req, res) => {
+      let body: unknown = null
+      if ((req.method || 'GET').toUpperCase() === 'POST') {
+        try {
+          body = await readJsonBody(req)
+        } catch {
+          res.statusCode = 413
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.end(
+            JSON.stringify({
+              ok: false,
+              mode: 'error',
+              code: 'PAYLOAD_TOO_LARGE',
+              reply: 'Request payload is too large.',
+            })
+          )
+          return
+        }
       }
-      res.end(JSON.stringify(outcome.body))
+
+      const outcome = await handleChatRequest({
+        method: req.method || 'GET',
+        clientIp: resolveClientIp(req),
+        body,
+        env: {
+          AI_PROVIDER: serverEnv.AI_PROVIDER,
+          AI_API_KEY: serverEnv.AI_API_KEY,
+          AI_MODEL: serverEnv.AI_MODEL,
+          AI_BASE_URL: serverEnv.AI_BASE_URL,
+        },
+      })
+
+      writeOutcome(res, outcome)
     })
   }
 
   return {
-    name: 'portfolio-contact-api',
+    name: 'portfolio-api-plugin',
     configureServer(server) {
       attachMiddleware(server.middlewares)
     },
@@ -104,7 +149,7 @@ export default defineConfig(({ mode }) => {
   const serverEnv = loadEnv(mode, process.cwd(), '')
 
   return {
-    plugins: [react(), tailwindcss(), contactApiPlugin(serverEnv)],
+    plugins: [react(), tailwindcss(), portfolioApiPlugin(serverEnv)],
     build: {
       rollupOptions: {
         output: {

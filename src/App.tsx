@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { PortfolioChatbot } from './components/chat/PortfolioChatbot'
 import { CommandDeck } from './components/commandDeck/CommandDeck'
 import { CommandDeckProvider } from './components/commandDeck/CommandDeckProvider'
 import { CustomCursor } from './components/CustomCursor'
@@ -39,6 +40,7 @@ export function App() {
         </Suspense>
 
         <CommandDeck />
+        <PortfolioChatbot />
       </div>
     </CommandDeckProvider>
   )
