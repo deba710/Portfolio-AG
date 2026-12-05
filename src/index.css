@@ -144,6 +144,24 @@
   animation: command-deck-enter 180ms var(--ease-editorial) both;
 }
 
+/* Restrained orbital ring motion for circular ASK launcher & opening spinner */
+@keyframes ask-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ask-orbit-idle {
+  animation: ask-orbit-spin 18s linear infinite;
+}
+
+.ask-orbit-fast {
+  animation: ask-orbit-spin 2.2s linear infinite;
+}
+
 /* Respect prefers-reduced-motion globally */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -152,7 +170,9 @@
   .animate-pulse,
   .animate-spin,
   .animate-bounce,
-  .command-deck-panel {
+  .command-deck-panel,
+  .ask-orbit-idle,
+  .ask-orbit-fast {
     animation: none !important;
   }
   .spotlight-surface::before,

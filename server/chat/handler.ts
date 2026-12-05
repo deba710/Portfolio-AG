@@ -48,15 +48,32 @@ export async function handleChatRequest(
     'X-Content-Type-Options': 'nosniff',
   }
 
+  if (req.method.toUpperCase() === 'GET') {
+    const providerName = req.env.AI_PROVIDER?.trim().toLowerCase() || 'local'
+    const aiReady = Boolean(
+      req.env.AI_API_KEY?.trim() && (providerName === 'openai' || providerName === 'gemini' || providerName === 'custom')
+    )
+    return {
+      status: 200,
+      headers: baseHeaders,
+      body: {
+        ok: true,
+        mode: aiReady ? 'ai' : 'local',
+        provider: aiReady ? providerName : 'local',
+        reply: 'Guide ready.',
+      },
+    }
+  }
+
   if (req.method.toUpperCase() !== 'POST') {
     return {
       status: 405,
-      headers: { ...baseHeaders, Allow: 'POST' },
+      headers: { ...baseHeaders, Allow: 'GET, POST' },
       body: {
         ok: false,
         mode: 'error',
         code: 'METHOD_NOT_ALLOWED',
-        reply: 'Only POST requests are accepted at this endpoint.',
+        reply: 'Only GET or POST requests are accepted at this endpoint.',
       },
     }
   }

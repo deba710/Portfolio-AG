@@ -20,14 +20,6 @@ interface HeroSectionProps {
   onNavigate: (id: string) => void
 }
 
-const ORBIT_CX = 760
-const ORBIT_CY = 170
-const ORBIT_RX = 510
-const ORBIT_RY = 138
-const ORBIT_ROT = (-7 * Math.PI) / 180
-const ORBIT_COS_ROT = Math.cos(ORBIT_ROT)
-const ORBIT_SIN_ROT = Math.sin(ORBIT_ROT)
-
 // Play entrance choreography once per session so returning from routes feels immediate
 let hasPlayedHeroEntrance = false
 
@@ -63,8 +55,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       typeof window !== 'undefined' &&
       window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-    const orbitDrawEls = root.querySelectorAll<SVGGeometryElement>('[data-hero-orbit-draw]')
-    const orbitFadeEls = root.querySelectorAll<HTMLElement | SVGElement>('[data-hero-orbit-fade]')
     const coverEl = root.querySelector<HTMLElement>('[data-hero-cover]')
     const portraitEl = root.querySelector<HTMLElement>('[data-hero-portrait]')
     const portraitImgEl = root.querySelector<HTMLElement>('[data-hero-portrait-img]')
@@ -77,8 +67,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
           portraitEl,
           portraitImgEl,
           ...Array.from(staggerEls),
-          ...Array.from(orbitDrawEls),
-          ...Array.from(orbitFadeEls),
         ].filter(Boolean),
         {
           opacity: 1,
@@ -86,8 +74,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
           y: 0,
           scale: 1,
           clipPath: 'none',
-          strokeDashoffset: 0,
-          clearProps: 'transform,clipPath,opacity,strokeDasharray,strokeDashoffset',
+          clearProps: 'transform,clipPath,opacity',
         }
       )
     }
@@ -109,38 +96,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       if (coverEl) {
         tl.fromTo(
           coverEl,
-          { opacity: 0.25 },
-          { opacity: 1, duration: 0.45, clearProps: 'opacity' },
-          0
-        )
-      }
-
-      // Draw orbital paths into view during entrance
-      orbitDrawEls.forEach((pathEl, idx) => {
-        if (typeof pathEl.getTotalLength !== 'function') return
-        const length = pathEl.getTotalLength()
-        gsap.set(pathEl, {
-          strokeDasharray: length,
-          strokeDashoffset: length,
-        })
-        tl.to(
-          pathEl,
-          {
-            strokeDashoffset: 0,
-            duration: 0.8,
-            ease: 'power2.out',
-            clearProps: 'strokeDasharray,strokeDashoffset',
-          },
-          0.04 + idx * 0.08
-        )
-      })
-
-      if (orbitFadeEls.length) {
-        tl.fromTo(
-          orbitFadeEls,
-          { opacity: 0 },
+          { opacity: 0.2 },
           { opacity: 1, duration: 0.55, clearProps: 'opacity' },
-          0.12
+          0
         )
       }
 
@@ -189,73 +147,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       }
     }, root)
 
-    // Contained cover artwork pointer response + orbital satellite (desktop fine pointer only)
-    const eclipseEl = root.querySelector<SVGGElement>('[data-hero-eclipse]')
-    const parallaxEl = root.querySelector<SVGSVGElement>('[data-hero-cover-parallax]')
+    // Subtle pointer parallax & local coordinate glow contained inside Hero cover
+    const parallaxEl = root.querySelector<HTMLImageElement>('[data-hero-cover-parallax]')
     const spotEl = root.querySelector<HTMLDivElement>('[data-hero-cover-spot]')
-    const satelliteEl = root.querySelector<SVGGElement>('[data-hero-satellite]')
-    const beaconEl = root.querySelector<SVGCircleElement>('[data-hero-sat-beacon]')
 
     let cleanupCoverPointer: (() => void) | undefined
-    let tickerActive = false
 
     if (!mobile && finePointer && coverEl) {
-      const eclipseX = eclipseEl
-        ? gsap.quickTo(eclipseEl, 'x', { duration: 0.65, ease: 'power3.out' })
-        : null
-      const eclipseY = eclipseEl
-        ? gsap.quickTo(eclipseEl, 'y', { duration: 0.65, ease: 'power3.out' })
-        : null
       const parallaxX = parallaxEl
         ? gsap.quickTo(parallaxEl, 'x', { duration: 0.75, ease: 'power3.out' })
         : null
       const parallaxY = parallaxEl
         ? gsap.quickTo(parallaxEl, 'y', { duration: 0.75, ease: 'power3.out' })
         : null
-
-      let pointerInside = false
-      let pointerBias = 0
-      let currentBias = 0
-      let prevTheta = 1.24
-      let ambientPhase = 0
-
-      const updateSatellite = (_time: number, deltaMs: number) => {
-        if (!satelliteEl) return
-        const dt = Math.min(deltaMs / 1000, 0.05)
-        ambientPhase += dt * 0.22
-
-        const targetBias = pointerInside ? pointerBias : 0
-        currentBias += (targetBias - currentBias) * (1 - Math.exp(-4.5 * dt))
-
-        // Stay cleanly on visible lower-right orbital arc away from badge & portrait
-        const baseTheta = 1.24 + Math.sin(ambientPhase) * 0.46
-        const theta = Math.max(0.68, Math.min(1.86, baseTheta + currentBias))
-        const deltaTheta = theta - prevTheta
-        prevTheta = theta
-
-        const cosT = Math.cos(theta)
-        const sinT = Math.sin(theta)
-        const lx = ORBIT_RX * cosT
-        const ly = ORBIT_RY * sinT
-        const sx = ORBIT_CX + lx * ORBIT_COS_ROT - ly * ORBIT_SIN_ROT
-        const sy = ORBIT_CY + lx * ORBIT_SIN_ROT + ly * ORBIT_COS_ROT
-
-        // Tangent direction aligned with craft heading (+180 deg when reversing left/right)
-        const tlx = -ORBIT_RX * sinT
-        const tly = ORBIT_RY * cosT
-        const tx = tlx * ORBIT_COS_ROT - tly * ORBIT_SIN_ROT
-        const ty = tlx * ORBIT_SIN_ROT + tly * ORBIT_COS_ROT
-        const dirSign = deltaTheta >= -0.00001 ? 1 : -1
-        const headingDeg = (Math.atan2(ty * dirSign, tx * dirSign) * 180) / Math.PI + 90
-
-        satelliteEl.setAttribute(
-          'transform',
-          `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) rotate(${headingDeg.toFixed(1)})`
-        )
-        if (beaconEl) {
-          beaconEl.setAttribute('fill-opacity', pointerInside ? '1' : '0.78')
-        }
-      }
 
       const onCoverPointerMove = (e: PointerEvent) => {
         if (e.pointerType !== 'mouse') return
@@ -265,13 +169,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         const nx = localX / Math.max(rect.width, 1) - 0.5
         const ny = localY / Math.max(rect.height, 1) - 0.5
 
-        pointerInside = true
-        pointerBias = -nx * 0.65
-
-        eclipseX?.(nx * 16)
-        eclipseY?.(ny * 10)
-        parallaxX?.(-nx * 7)
-        parallaxY?.(-ny * 4.5)
+        parallaxX?.(-nx * 9)
+        parallaxY?.(-ny * 5.5)
 
         if (spotEl) {
           spotEl.style.setProperty('--cover-spot-x', `${localX.toFixed(1)}px`)
@@ -281,9 +180,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       }
 
       const onCoverPointerLeave = () => {
-        pointerInside = false
-        eclipseX?.(0)
-        eclipseY?.(0)
         parallaxX?.(0)
         parallaxY?.(0)
         if (spotEl) {
@@ -293,16 +189,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
 
       coverEl.addEventListener('pointermove', onCoverPointerMove, { passive: true })
       coverEl.addEventListener('pointerleave', onCoverPointerLeave)
-      gsap.ticker.add(updateSatellite)
-      tickerActive = true
 
       cleanupCoverPointer = () => {
         coverEl.removeEventListener('pointermove', onCoverPointerMove)
         coverEl.removeEventListener('pointerleave', onCoverPointerLeave)
-        if (tickerActive) {
-          gsap.ticker.remove(updateSatellite)
-          tickerActive = false
-        }
       }
     }
 
@@ -335,7 +225,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         {/* Wide Original Cover Artwork (contained pointer response inside cover) */}
         <div
           data-hero-cover
-          className="relative h-36 w-full overflow-hidden rounded-2xl border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:h-48 md:h-56 lg:h-60"
+          className="relative h-40 w-full overflow-hidden rounded-2xl border border-white/12 bg-[#07070b] shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:h-52 md:h-60 lg:h-[264px]"
         >
           <HeroCoverArtwork />
 

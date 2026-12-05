@@ -166,6 +166,49 @@ export function buildGroundedLocalAnswer(
   }
 }
 
+export async function checkPortfolioChatStatus(): Promise<{
+  ok: boolean
+  mode: 'ai' | 'local'
+  error?: string
+}> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 3500)
+
+  try {
+    const response = await fetch(CHAT_ENDPOINT, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+
+    if (response.status === 404 || response.status === 405) {
+      return { ok: true, mode: 'local' }
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        mode: 'local',
+        error: 'Could not reach the portfolio guide right now.',
+      }
+    }
+
+    const parsed = (await response.json()) as Partial<ChatClientResponse>
+    return {
+      ok: true,
+      mode: parsed.mode === 'ai' ? 'ai' : 'local',
+    }
+  } catch {
+    return {
+      ok: false,
+      mode: 'local',
+      error: 'Connection check failed. You can retry or continue with local answers.',
+    }
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
 export async function sendPortfolioChatMessage(
   message: string,
   history: ChatHistoryTurn[],
