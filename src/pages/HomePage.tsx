@@ -12,7 +12,11 @@ import { JourneySection } from '../sections/JourneySection'
 import { ProjectsSection } from '../sections/ProjectsSection'
 import { SkillsSection } from '../sections/SkillsSection'
 
-export function HomePage() {
+interface HomePageProps {
+  loaderReady?: boolean
+}
+
+export function HomePage({ loaderReady = true }: HomePageProps) {
   const [activeSection, setActiveSection] = useState<string>('hero')
   const lenisRef = useRef<Lenis | null>(null)
   const location = useLocation()
@@ -143,7 +147,7 @@ export function HomePage() {
       <Navbar activeSection={activeSection} onNavigate={handleNavigate} />
 
       <main id="main-content" className="relative">
-        <HeroSection onNavigate={handleNavigate} />
+        <HeroSection onNavigate={handleNavigate} ready={loaderReady} />
         <AboutSection />
         <SkillsSection />
         <ProjectsSection />

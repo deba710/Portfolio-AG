@@ -16,13 +16,11 @@ import {
 import { MagneticButton } from '../components/MagneticButton'
 import {
   HairlineDraw,
-  LineMaskHeading,
-  RevealMask,
   SpotlightSurface,
 } from '../components/MotionPrimitives'
 import { NAV_CHAPTERS, PROFILE } from '../data/portfolio'
 import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
-import { MOTION } from '../lib/motion'
+import { ANIMATION_TIMINGS } from '../lib/motion'
 import {
   submitContactMessage,
   validateContactFormClient,
@@ -87,35 +85,120 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
 
   useEffect(() => {
     const section = sectionRef.current
-    if (!section || reduced) return
+    if (!section) return
 
     const mobile = isMobileViewport()
-    const ctx = gsap.context(() => {
-      const reveals = section.querySelectorAll<HTMLElement>('[data-contact-reveal]')
-      if (!reveals.length) return
+    const headings = section.querySelectorAll<HTMLElement>('[data-contact-heading]')
+    const details = section.querySelectorAll<HTMLElement>('[data-contact-detail]')
+    const fields = section.querySelectorAll<HTMLElement>('[data-contact-field]')
+    const submitBtn = section.querySelector<HTMLElement>('[data-contact-submit]')
+    const allTargets = [
+      ...Array.from(headings),
+      ...Array.from(details),
+      ...Array.from(fields),
+      submitBtn,
+    ].filter(Boolean) as HTMLElement[]
 
-      gsap.fromTo(
-        reveals,
-        {
-          y: mobile ? MOTION.distance.subtle : MOTION.distance.standard,
-          opacity: 0,
-          ...(mobile ? {} : { rotationX: 5, transformPerspective: 1000 }),
+    if (!allTargets.length) return
+
+    if (reduced) {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          allTargets,
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: ANIMATION_TIMINGS.contact.reducedFadeDuration,
+            ease: 'power2.out',
+            clearProps: 'opacity,willChange',
+            scrollTrigger: {
+              trigger: section,
+              start: ANIMATION_TIMINGS.contact.triggerStart,
+              once: true,
+            },
+          }
+        )
+      }, section)
+      return () => ctx.revert()
+    }
+
+    const dist = mobile
+      ? ANIMATION_TIMINGS.contact.distanceMobile
+      : ANIMATION_TIMINGS.contact.distanceDesktop
+
+    const ctx = gsap.context(() => {
+      gsap.set(allTargets, { willChange: 'transform, opacity' })
+
+      const tl = gsap.timeline({
+        defaults: { ease: ANIMATION_TIMINGS.contact.ease },
+        scrollTrigger: {
+          trigger: section,
+          start: ANIMATION_TIMINGS.contact.triggerStart,
+          once: true,
         },
-        {
-          y: 0,
-          opacity: 1,
-          ...(mobile ? {} : { rotationX: 0 }),
-          duration: MOTION.duration.base,
-          stagger: MOTION.stagger.normal,
-          ease: MOTION.ease.editorial,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: section,
-            start: 'top 80%',
-            once: true,
+        onComplete: () => {
+          gsap.set(allTargets, { clearProps: 'transform,opacity,willChange' })
+        },
+      })
+
+      // 1. Heading reveals first
+      if (headings.length) {
+        tl.fromTo(
+          headings,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.contact.headingDuration,
+            stagger: 0.07,
           },
-        }
-      )
+          0
+        )
+      }
+
+      // 2. Contact details, social cards & form card header stagger in
+      if (details.length) {
+        tl.fromTo(
+          details,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.contact.itemDuration,
+            stagger: ANIMATION_TIMINGS.contact.detailStagger,
+          },
+          0.18
+        )
+      }
+
+      // 3. Individual form fields rise sequentially
+      if (fields.length) {
+        tl.fromTo(
+          fields,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.contact.itemDuration,
+            stagger: ANIMATION_TIMINGS.contact.fieldStagger,
+          },
+          0.34
+        )
+      }
+
+      // 4. Submit button reveals last
+      if (submitBtn) {
+        tl.fromTo(
+          submitBtn,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.contact.itemDuration,
+          },
+          0.62
+        )
+      }
     }, section)
 
     return () => ctx.revert()
@@ -230,10 +313,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
       <div className="relative z-10 mx-auto max-w-7xl space-y-12">
         {/* Top Metadata Bar */}
         <div>
-          <RevealMask className="flex flex-wrap items-center justify-between gap-2 pb-4 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase">
+          <div
+            data-contact-heading
+            className="flex flex-wrap items-center justify-between gap-2 pb-4 font-mono text-[10px] sm:text-[11px] tracking-[0.22em] text-[#98938a] uppercase"
+          >
             <span className="text-[#d4a373]">06 // EPILOGUE &amp; CONTACT</span>
             <span>OPEN TO LEARNING, COLLABORATIONS &amp; CONVERSATIONS</span>
-          </RevealMask>
+          </div>
           <HairlineDraw className="h-px w-full bg-white/10" />
         </div>
 
@@ -242,14 +328,15 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
           {/* Left Column: Heading, Intro, Email & Social Links */}
           <div className="lg:col-span-6 space-y-6 sm:space-y-8">
             <div>
-              <RevealMask>
-                <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase mb-3">
-                  Get In Touch
-                </p>
-              </RevealMask>
+              <p
+                data-contact-heading
+                className="font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase mb-3"
+              >
+                Get In Touch
+              </p>
 
-              <LineMaskHeading
-                as="h2"
+              <h2
+                data-contact-heading
                 className="font-display font-extrabold uppercase leading-[0.92] tracking-[-0.035em] text-[#f2efe9]"
               >
                 <span
@@ -264,17 +351,18 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
                 >
                   SOMETHING.
                 </span>
-              </LineMaskHeading>
+              </h2>
 
-              <RevealMask delay={0.08}>
-                <p className="mt-3 font-serif italic text-2xl sm:text-3xl text-[#f2efe9]/90">
-                  Have an idea? Let&apos;s talk.
-                </p>
-              </RevealMask>
+              <p
+                data-contact-heading
+                className="mt-3 font-serif italic text-2xl sm:text-3xl text-[#f2efe9]/90"
+              >
+                Have an idea? Let&apos;s talk.
+              </p>
             </div>
 
             <p
-              data-contact-reveal
+              data-contact-detail
               className="max-w-xl font-sans text-sm sm:text-[15.5px] leading-relaxed text-[#98938a]"
             >
               I&apos;m a first-year B.Tech CSE student at{' '}
@@ -285,7 +373,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
             </p>
 
             {/* Direct Email Actions */}
-            <div data-contact-reveal className="flex flex-wrap items-center gap-3">
+            <div data-contact-detail className="flex flex-wrap items-center gap-3">
               <MagneticButton
                 href={`mailto:${PROFILE.links.email}`}
                 cursorLabel="MAIL"
@@ -326,7 +414,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
 
             {/* GitHub & Resume / Verified LinkedIn Cards */}
             <div
-              data-contact-reveal
+              data-contact-detail
               className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
             >
               <SpotlightSurface tilt maxTilt={2.6} className="group rounded-xl border border-white/12 bg-[#0b0b10]/95 transition-[border-color] duration-300 ease-[var(--ease-editorial)] hover:border-[#d4a373]/55">
@@ -407,9 +495,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
           </div>
 
           {/* Right Column: Accessible Validated Contact Form */}
-          <div data-contact-reveal className="lg:col-span-6">
+          <div className="lg:col-span-6">
             <SpotlightSurface tilt maxTilt={1.2} className="rounded-2xl border border-white/12 bg-[#0a0a0f]/95 p-5 sm:p-8 shadow-2xl">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div data-contact-detail className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div>
                   <p className="font-mono text-[10px] tracking-[0.2em] text-[#d4a373] uppercase">
                     DIRECT MESSAGE DISPATCH
@@ -440,7 +528,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {/* Name */}
-                  <div>
+                  <div data-contact-field>
                     <label
                       htmlFor="contact-name"
                       className="mb-1.5 block font-mono text-[10px] tracking-[0.18em] text-[#98938a] uppercase"
@@ -475,7 +563,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
                   </div>
 
                   {/* Email */}
-                  <div>
+                  <div data-contact-field>
                     <label
                       htmlFor="contact-email"
                       className="mb-1.5 block font-mono text-[10px] tracking-[0.18em] text-[#98938a] uppercase"
@@ -513,7 +601,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
                 </div>
 
                 {/* Subject */}
-                <div>
+                <div data-contact-field>
                   <label
                     htmlFor="contact-subject"
                     className="mb-1.5 block font-mono text-[10px] tracking-[0.18em] text-[#98938a] uppercase"
@@ -549,7 +637,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
                 </div>
 
                 {/* Message */}
-                <div>
+                <div data-contact-field>
                   <div className="mb-1.5 flex items-center justify-between">
                     <label
                       htmlFor="contact-message"
@@ -590,7 +678,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onNavigate }) =>
                 </div>
 
                 {/* Submit Button */}
-                <div className="pt-1">
+                <div data-contact-submit className="pt-1">
                   <button
                     type="submit"
                     disabled={isSubmitting}

@@ -18,8 +18,6 @@ import {
 } from 'lucide-react'
 import {
   HairlineDraw,
-  LineMaskHeading,
-  RevealMask,
   SpotlightSurface,
 } from '../components/MotionPrimitives'
 import {
@@ -30,7 +28,7 @@ import {
   type SkillItem,
 } from '../data/portfolio'
 import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
-import { MOTION } from '../lib/motion'
+import { ANIMATION_TIMINGS } from '../lib/motion'
 
 const CATEGORY_DISPLAY_LABEL: Record<SkillCategoryFilter, string> = {
   All: 'All Disciplines',
@@ -224,6 +222,7 @@ export const SkillsSection: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<SkillCategoryFilter>('All')
   const [selectedSkillId, setSelectedSkillId] = useState<string>('java')
   const [hoveredSkillId, setHoveredSkillId] = useState<string | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const hasMountedFilterRef = useRef(false)
   const reduced = prefersReducedMotion()
@@ -261,50 +260,151 @@ export const SkillsSection: React.FC = () => {
     }
   }
 
-  // Dimensional 3D stagger entrance on scroll + immediate 3D transition when switching filters
+  // Sequenced scroll-triggered entrance when Skills reaches ~20% viewport visibility
   useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+
+    const mobile = isMobileViewport()
+    const headings = section.querySelectorAll<HTMLElement>('[data-skills-heading]')
+    const controls = section.querySelector<HTMLElement>('[data-skills-controls]')
+    const inspector = section.querySelector<HTMLElement>('[data-skills-inspector]')
+    const cells = section.querySelectorAll<HTMLElement>('[data-bento-cell]')
+    const allTargets = [
+      ...Array.from(headings),
+      controls,
+      inspector,
+      ...Array.from(cells),
+    ].filter(Boolean) as HTMLElement[]
+
+    if (!allTargets.length) return
+
+    if (reduced) {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          allTargets,
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: ANIMATION_TIMINGS.skills.reducedFadeDuration,
+            ease: 'power2.out',
+            clearProps: 'opacity,willChange',
+            scrollTrigger: {
+              trigger: section,
+              start: ANIMATION_TIMINGS.skills.triggerStart,
+              once: true,
+            },
+          }
+        )
+      }, section)
+      return () => ctx.revert()
+    }
+
+    const dist = mobile
+      ? ANIMATION_TIMINGS.skills.distanceMobile
+      : ANIMATION_TIMINGS.skills.distanceDesktop
+
+    const ctx = gsap.context(() => {
+      gsap.set(allTargets, { willChange: 'transform, opacity' })
+
+      const tl = gsap.timeline({
+        defaults: { ease: ANIMATION_TIMINGS.skills.ease },
+        scrollTrigger: {
+          trigger: section,
+          start: ANIMATION_TIMINGS.skills.triggerStart,
+          once: true,
+        },
+        onComplete: () => {
+          gsap.set(allTargets, { clearProps: 'transform,opacity,willChange' })
+        },
+      })
+
+      if (headings.length) {
+        tl.fromTo(
+          headings,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.skills.headingDuration,
+            stagger: 0.08,
+          },
+          0
+        )
+      }
+
+      if (controls || inspector) {
+        const midTargets = [controls, inspector].filter(Boolean) as HTMLElement[]
+        tl.fromTo(
+          midTargets,
+          { opacity: 0, y: dist * 0.8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.skills.cardDuration,
+            stagger: 0.08,
+          },
+          0.16
+        )
+      }
+
+      if (cells.length) {
+        tl.fromTo(
+          cells,
+          {
+            opacity: 0,
+            y: dist,
+            scale: ANIMATION_TIMINGS.skills.initialScale,
+          },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: ANIMATION_TIMINGS.skills.cardDuration,
+            stagger: ANIMATION_TIMINGS.skills.cardStagger,
+          },
+          0.2
+        )
+      }
+    }, section)
+
+    return () => ctx.revert()
+  }, [reduced])
+
+  // Immediate smooth card stagger when filtering categories after initial mount
+  useEffect(() => {
+    if (!hasMountedFilterRef.current) {
+      hasMountedFilterRef.current = true
+      return
+    }
     const grid = gridRef.current
     if (!grid || reduced) return
 
-    const mobile = isMobileViewport()
     const cells = grid.querySelectorAll<HTMLElement>('[data-bento-cell]')
     if (!cells.length) return
 
-    const isFilterSwitch = hasMountedFilterRef.current
-    hasMountedFilterRef.current = true
+    const dist = isMobileViewport()
+      ? ANIMATION_TIMINGS.skills.distanceMobile
+      : 14
 
     const ctx = gsap.context(() => {
-      const fromVars: gsap.TweenVars = {
-        y: mobile ? MOTION.distance.subtle : isFilterSwitch ? 14 : MOTION.distance.standard,
-        opacity: 0,
-        ...(mobile
-          ? {}
-          : {
-              rotationX: isFilterSwitch ? 6 : 9,
-              transformPerspective: 1100,
-              transformOrigin: '50% 0%',
-            }),
-      }
-
-      const toVars: gsap.TweenVars = {
-        y: 0,
-        opacity: 1,
-        ...(mobile ? {} : { rotationX: 0 }),
-        duration: isFilterSwitch ? 0.5 : MOTION.duration.base,
-        stagger: isFilterSwitch ? 0.035 : MOTION.stagger.tight,
-        ease: MOTION.ease.editorial,
-        clearProps: 'transform,opacity',
-      }
-
-      if (!isFilterSwitch) {
-        toVars.scrollTrigger = {
-          trigger: grid,
-          start: 'top 84%',
-          once: true,
+      gsap.fromTo(
+        cells,
+        {
+          y: dist,
+          opacity: 0,
+          scale: ANIMATION_TIMINGS.skills.initialScale,
+        },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: 0.42,
+          stagger: 0.04,
+          ease: ANIMATION_TIMINGS.skills.ease,
+          clearProps: 'transform,opacity,willChange',
         }
-      }
-
-      gsap.fromTo(cells, fromVars, toVars)
+      )
     }, grid)
 
     return () => ctx.revert()
@@ -314,6 +414,7 @@ export const SkillsSection: React.FC = () => {
 
   return (
     <section
+      ref={sectionRef}
       id="skills"
       aria-label="Skills and technical foundations"
       className="relative border-t border-white/8 bg-[#060608] editorial-grid-bg px-5 py-24 sm:px-8 sm:py-28 md:px-12 lg:px-16 xl:px-24"
@@ -332,31 +433,32 @@ export const SkillsSection: React.FC = () => {
         {/* Section Metadata Header */}
         <div className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <RevealMask>
-              <p className="mb-3 font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase">
-                03 // TECHNICAL SHOWCASE
-              </p>
-            </RevealMask>
+            <p
+              data-skills-heading
+              className="mb-3 font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-[#d4a373] uppercase"
+            >
+              03 // TECHNICAL SHOWCASE
+            </p>
 
-            <LineMaskHeading
-              as="h2"
+            <h2
+              data-skills-heading
               className="font-display text-3xl sm:text-5xl lg:text-[3.25rem] font-bold leading-[1.02] tracking-[-0.03em] text-[#f2efe9]"
             >
               Foundations &amp; Active Stack
-            </LineMaskHeading>
+            </h2>
           </div>
 
-          <RevealMask delay={0.08} className="max-w-md">
+          <div data-skills-heading className="max-w-md">
             <p className="font-sans text-sm sm:text-[15px] leading-relaxed text-[#98938a]">
               An honest architectural map of what I am actively practising and exploring in my
               first year. Inspect how topics connect below, or open any card for dedicated study
               notes and examples.
             </p>
-          </RevealMask>
+          </div>
         </div>
 
         {/* Category Filter Bar */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div data-skills-controls className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div
             role="tablist"
             aria-label="Filter skills by category"
@@ -391,7 +493,8 @@ export const SkillsSection: React.FC = () => {
         <HairlineDraw className="mb-8 h-px w-full bg-white/10" />
 
         {/* Interactive Focus & Connection Explorer (hover-independent, works on desktop & mobile) */}
-        <SpotlightSurface tilt maxTilt={1.5} className="mb-8 rounded-xl border border-white/12 bg-[#0a0a0f]/95 p-5 sm:p-6">
+        <div data-skills-inspector className="mb-8">
+          <SpotlightSurface tilt maxTilt={1.5} className="rounded-xl border border-white/12 bg-[#0a0a0f]/95 p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase">
@@ -449,7 +552,8 @@ export const SkillsSection: React.FC = () => {
               </Link>
             </div>
           </div>
-        </SpotlightSurface>
+          </SpotlightSurface>
+        </div>
 
         {/* Dimensional Asymmetric 3D Bento Grid */}
         <div

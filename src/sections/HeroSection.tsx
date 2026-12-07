@@ -14,16 +14,20 @@ import { HeroCoverArtwork } from '../components/HeroCoverArtwork'
 import { MagneticButton } from '../components/MagneticButton'
 import { PROFILE, SKILLS } from '../data/portfolio'
 import { gsap, isMobileViewport, prefersReducedMotion } from '../lib/gsap'
-import { MOTION } from '../lib/motion'
+import { ANIMATION_TIMINGS } from '../lib/motion'
 
 interface HeroSectionProps {
   onNavigate: (id: string) => void
+  ready?: boolean
 }
 
 // Play entrance choreography once per session so returning from routes feels immediate
 let hasPlayedHeroEntrance = false
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  onNavigate,
+  ready = true,
+}) => {
   const sectionRef = useRef<HTMLElement>(null)
 
   const studyGroups = useMemo(
@@ -45,160 +49,244 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
     []
   )
 
+  // Hero entrance choreography triggered strictly after loader completes
   useEffect(() => {
     const root = sectionRef.current
     if (!root) return
 
     const reduced = prefersReducedMotion()
     const mobile = isMobileViewport()
-    const finePointer =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
+    const metaEl = root.querySelector<HTMLElement>('[data-hero-meta]')
     const coverEl = root.querySelector<HTMLElement>('[data-hero-cover]')
     const portraitEl = root.querySelector<HTMLElement>('[data-hero-portrait]')
     const portraitImgEl = root.querySelector<HTMLElement>('[data-hero-portrait-img]')
-    const staggerEls = root.querySelectorAll<HTMLElement>('[data-hero-stagger]')
+    const nameWords = root.querySelectorAll<HTMLElement>('[data-hero-name-word]')
+    const roleEl = root.querySelector<HTMLElement>('[data-hero-role]')
+    const descEls = root.querySelectorAll<HTMLElement>('[data-hero-desc]')
+    const ctaEl = root.querySelector<HTMLElement>('[data-hero-cta]')
+
+    const allTargets = [
+      metaEl,
+      coverEl,
+      portraitEl,
+      portraitImgEl,
+      ...Array.from(nameWords),
+      roleEl,
+      ...Array.from(descEls),
+      ctaEl,
+    ].filter(Boolean) as HTMLElement[]
 
     const clearToVisible = () => {
-      gsap.set(
-        [
-          coverEl,
-          portraitEl,
-          portraitImgEl,
-          ...Array.from(staggerEls),
-        ].filter(Boolean),
-        {
-          opacity: 1,
-          x: 0,
-          y: 0,
-          scale: 1,
-          clipPath: 'none',
-          clearProps: 'transform,clipPath,opacity',
-        }
-      )
+      gsap.set(allTargets, {
+        opacity: 1,
+        x: 0,
+        y: 0,
+        yPercent: 0,
+        scale: 1,
+        clipPath: 'none',
+        clearProps: 'transform,clipPath,opacity,willChange',
+      })
     }
 
-    if (reduced) {
+    if (hasPlayedHeroEntrance) {
       clearToVisible()
       return
     }
 
-    const ctx = gsap.context(() => {
-      if (hasPlayedHeroEntrance) {
-        clearToVisible()
-        return
+    const dist = mobile
+      ? ANIMATION_TIMINGS.hero.distanceMobile
+      : ANIMATION_TIMINGS.hero.distanceDesktop
+
+    // Stage initial hidden state via JS while waiting on loader completion
+    if (!ready) {
+      if (reduced) {
+        gsap.set(allTargets, { opacity: 0 })
+      } else {
+        if (metaEl) gsap.set(metaEl, { opacity: 0, y: dist * 0.5 })
+        if (coverEl) gsap.set(coverEl, { opacity: 0, scale: 1.02 })
+        if (nameWords.length) gsap.set(nameWords, { yPercent: 110, opacity: 0 })
+        if (roleEl) gsap.set(roleEl, { opacity: 0, y: dist })
+        if (descEls.length) gsap.set(descEls, { opacity: 0, y: dist })
+        if (ctaEl) gsap.set(ctaEl, { opacity: 0, y: dist })
+        if (portraitEl) gsap.set(portraitEl, { opacity: 0, scale: 0.94 })
+        if (portraitImgEl) gsap.set(portraitImgEl, { scale: 1.07 })
       }
-      hasPlayedHeroEntrance = true
+      return
+    }
 
-      const tl = gsap.timeline({ defaults: { ease: MOTION.ease.editorial } })
+    hasPlayedHeroEntrance = true
 
-      if (coverEl) {
+    if (reduced) {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          allTargets,
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: ANIMATION_TIMINGS.hero.reducedFadeDuration,
+            ease: 'power2.out',
+            clearProps: 'opacity,willChange',
+          }
+        )
+      }, root)
+      return () => ctx.revert()
+    }
+
+    const ctx = gsap.context(() => {
+      gsap.set(allTargets, { willChange: 'transform, opacity' })
+
+      const tl = gsap.timeline({
+        defaults: { ease: ANIMATION_TIMINGS.hero.ease },
+        onComplete: () => {
+          gsap.set(allTargets, {
+            clearProps: 'transform,clipPath,opacity,willChange',
+          })
+        },
+      })
+
+      // 1. Name mask reveal sliding cleanly up
+      if (nameWords.length) {
         tl.fromTo(
-          coverEl,
-          { opacity: 0.2 },
-          { opacity: 1, duration: 0.55, clearProps: 'opacity' },
+          nameWords,
+          { yPercent: 110, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: ANIMATION_TIMINGS.hero.nameDuration,
+            stagger: ANIMATION_TIMINGS.hero.nameStagger,
+          },
           0
         )
       }
 
-      // Refined masked portrait reveal + subtle settle
+      // 2. Top metadata + role / education line
+      if (metaEl) {
+        tl.fromTo(
+          metaEl,
+          { opacity: 0, y: dist * 0.5 },
+          { opacity: 1, y: 0, duration: ANIMATION_TIMINGS.hero.itemDuration },
+          0.08
+        )
+      }
+      if (roleEl) {
+        tl.fromTo(
+          roleEl,
+          { opacity: 0, y: dist },
+          { opacity: 1, y: 0, duration: ANIMATION_TIMINGS.hero.itemDuration },
+          0.22
+        )
+      }
+
+      // 3. Description & study groups
+      if (descEls.length) {
+        tl.fromTo(
+          descEls,
+          { opacity: 0, y: dist },
+          {
+            opacity: 1,
+            y: 0,
+            duration: ANIMATION_TIMINGS.hero.itemDuration,
+            stagger: ANIMATION_TIMINGS.hero.itemStagger,
+          },
+          0.42
+        )
+      }
+
+      // 4. Primary CTAs
+      if (ctaEl) {
+        tl.fromTo(
+          ctaEl,
+          { opacity: 0, y: dist },
+          { opacity: 1, y: 0, duration: ANIMATION_TIMINGS.hero.itemDuration },
+          0.66
+        )
+      }
+
+      // 5. Profile portrait & cover visual (soft scale + fade)
+      if (coverEl) {
+        tl.fromTo(
+          coverEl,
+          { opacity: 0, scale: 1.02 },
+          { opacity: 1, scale: 1, duration: ANIMATION_TIMINGS.hero.portraitDuration },
+          0.35
+        )
+      }
       if (portraitEl) {
         tl.fromTo(
           portraitEl,
-          {
-            opacity: 0,
-            y: mobile ? 10 : 14,
-            clipPath: 'inset(18% 0% 0% 0% round 16px)',
-          },
-          {
-            opacity: 1,
-            y: 0,
-            clipPath: 'inset(0% 0% 0% 0% round 16px)',
-            duration: 0.58,
-            clearProps: 'transform,clipPath,opacity',
-          },
-          0.08
+          { opacity: 0, scale: 0.94 },
+          { opacity: 1, scale: 1, duration: ANIMATION_TIMINGS.hero.portraitDuration },
+          0.7
         )
       }
-
       if (portraitImgEl) {
         tl.fromTo(
           portraitImgEl,
-          { scale: 1.045 },
-          { scale: 1, duration: 0.72, clearProps: 'transform' },
-          0.08
-        )
-      }
-
-      if (staggerEls.length) {
-        tl.fromTo(
-          staggerEls,
-          { opacity: 0, y: mobile ? 8 : 11 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.42,
-            stagger: 0.045,
-            clearProps: 'transform,opacity',
-          },
-          0.16
+          { scale: 1.07 },
+          { scale: 1, duration: ANIMATION_TIMINGS.hero.portraitDuration + 0.12 },
+          0.7
         )
       }
     }, root)
 
-    // Subtle pointer parallax & local coordinate glow contained inside Hero cover
+    return () => ctx.revert()
+  }, [ready])
+
+  // Subtle pointer parallax & local coordinate glow contained inside Hero cover
+  useEffect(() => {
+    const root = sectionRef.current
+    if (!root || prefersReducedMotion() || isMobileViewport()) return
+    const finePointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (!finePointer) return
+
+    const coverEl = root.querySelector<HTMLElement>('[data-hero-cover]')
+    if (!coverEl) return
+
     const parallaxEl = root.querySelector<HTMLImageElement>('[data-hero-cover-parallax]')
     const spotEl = root.querySelector<HTMLDivElement>('[data-hero-cover-spot]')
 
-    let cleanupCoverPointer: (() => void) | undefined
+    const parallaxX = parallaxEl
+      ? gsap.quickTo(parallaxEl, 'x', { duration: 0.75, ease: 'power3.out' })
+      : null
+    const parallaxY = parallaxEl
+      ? gsap.quickTo(parallaxEl, 'y', { duration: 0.75, ease: 'power3.out' })
+      : null
 
-    if (!mobile && finePointer && coverEl) {
-      const parallaxX = parallaxEl
-        ? gsap.quickTo(parallaxEl, 'x', { duration: 0.75, ease: 'power3.out' })
-        : null
-      const parallaxY = parallaxEl
-        ? gsap.quickTo(parallaxEl, 'y', { duration: 0.75, ease: 'power3.out' })
-        : null
+    const onCoverPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const rect = coverEl.getBoundingClientRect()
+      const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left))
+      const localY = Math.max(0, Math.min(rect.height, e.clientY - rect.top))
+      const nx = localX / Math.max(rect.width, 1) - 0.5
+      const ny = localY / Math.max(rect.height, 1) - 0.5
 
-      const onCoverPointerMove = (e: PointerEvent) => {
-        if (e.pointerType !== 'mouse') return
-        const rect = coverEl.getBoundingClientRect()
-        const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left))
-        const localY = Math.max(0, Math.min(rect.height, e.clientY - rect.top))
-        const nx = localX / Math.max(rect.width, 1) - 0.5
-        const ny = localY / Math.max(rect.height, 1) - 0.5
+      parallaxX?.(-nx * 9)
+      parallaxY?.(-ny * 5.5)
 
-        parallaxX?.(-nx * 9)
-        parallaxY?.(-ny * 5.5)
-
-        if (spotEl) {
-          spotEl.style.setProperty('--cover-spot-x', `${localX.toFixed(1)}px`)
-          spotEl.style.setProperty('--cover-spot-y', `${localY.toFixed(1)}px`)
-          spotEl.style.opacity = '1'
-        }
-      }
-
-      const onCoverPointerLeave = () => {
-        parallaxX?.(0)
-        parallaxY?.(0)
-        if (spotEl) {
-          spotEl.style.opacity = '0'
-        }
-      }
-
-      coverEl.addEventListener('pointermove', onCoverPointerMove, { passive: true })
-      coverEl.addEventListener('pointerleave', onCoverPointerLeave)
-
-      cleanupCoverPointer = () => {
-        coverEl.removeEventListener('pointermove', onCoverPointerMove)
-        coverEl.removeEventListener('pointerleave', onCoverPointerLeave)
+      if (spotEl) {
+        spotEl.style.setProperty('--cover-spot-x', `${localX.toFixed(1)}px`)
+        spotEl.style.setProperty('--cover-spot-y', `${localY.toFixed(1)}px`)
+        spotEl.style.opacity = '1'
       }
     }
 
+    const onCoverPointerLeave = () => {
+      parallaxX?.(0)
+      parallaxY?.(0)
+      if (spotEl) {
+        spotEl.style.opacity = '0'
+      }
+    }
+
+    coverEl.addEventListener('pointermove', onCoverPointerMove, { passive: true })
+    coverEl.addEventListener('pointerleave', onCoverPointerLeave)
+
     return () => {
-      cleanupCoverPointer?.()
-      ctx.revert()
+      coverEl.removeEventListener('pointermove', onCoverPointerMove)
+      coverEl.removeEventListener('pointerleave', onCoverPointerLeave)
     }
   }, [])
 
@@ -212,7 +300,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       <div className="relative z-10 mx-auto w-full max-w-6xl">
         {/* Top Metadata Marker */}
         <div
-          data-hero-stagger
+          data-hero-meta
           className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.2em] text-[#98938a] uppercase"
         >
           <span className="text-[#d4a373]">01 // PROFILE OBSERVATORY</span>
@@ -277,17 +365,34 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
             </div>
 
             {/* Name, Role & Institution */}
-            <div data-hero-stagger className="min-w-0 flex-1 space-y-1.5 md:pb-1">
-              <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] text-[#d4a373] uppercase">
-                {PROFILE.role}
-              </p>
+            <div className="min-w-0 flex-1 space-y-1.5 md:pb-1">
+              <div data-hero-role>
+                <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] text-[#d4a373] uppercase">
+                  {PROFILE.role}
+                </p>
+              </div>
               <h1
+                aria-label={PROFILE.name}
                 className="font-display font-extrabold uppercase leading-[0.96] tracking-[-0.03em] text-[#f2efe9]"
                 style={{ fontSize: 'clamp(1.85rem, 3.8vw, 3.4rem)' }}
               >
-                {PROFILE.name}
+                {PROFILE.name.split(' ').map((word, idx, arr) => (
+                  <span
+                    key={word}
+                    className={`inline-block overflow-hidden align-bottom ${
+                      idx < arr.length - 1 ? 'mr-[0.25em]' : ''
+                    }`}
+                  >
+                    <span data-hero-name-word className="inline-block">
+                      {word}
+                    </span>
+                  </span>
+                ))}
               </h1>
-              <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 font-sans text-xs sm:text-sm text-[#98938a]">
+              <div
+                data-hero-desc
+                className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 font-sans text-xs sm:text-sm text-[#98938a]"
+              >
                 <span className="inline-flex items-center gap-1.5 text-[#d8d3ca]">
                   <GraduationCap
                     className="h-3.5 w-3.5 shrink-0 text-[#d4a373]"
@@ -305,14 +410,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
 
           {/* Concise Human Summary */}
           <p
-            data-hero-stagger
+            data-hero-desc
             className="mt-5 max-w-2xl font-sans text-sm sm:text-[15.5px] leading-relaxed text-[#b5afa5]"
           >
             {PROFILE.intro}
           </p>
 
           {/* Compact Truthful Skill & Study Groups */}
-          <div data-hero-stagger className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div data-hero-desc className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
             {studyGroups.map((group) => (
               <div
                 key={group.label}
@@ -351,7 +456,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
 
           {/* Primary Actions connecting to existing routes & chapters */}
           <div
-            data-hero-stagger
+            data-hero-cta
             className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"
           >
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
